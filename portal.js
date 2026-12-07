@@ -125,7 +125,8 @@ export async function openPortal() {
     });
   }
 
-  async function adminPanel() {
+  async function adminPanel(uid, ownEmail) {
+    $("own-editor").href = editorUrl(uid);
     view("portal-admin");
     async function refresh() {
       const [allowList,editors] = await Promise.all([
@@ -137,6 +138,7 @@ export async function openPortal() {
       body.replaceChildren();
       for (const entry of allowList.docs) {
         const email = entry.id;
+        if (email === ownEmail) continue;
         const enabled = entry.data().enabled;
         const obj = byEmail.get(email);
         const row = body.insertRow();
@@ -162,6 +164,10 @@ export async function openPortal() {
     $("invite-form").addEventListener("submit",async (event) => {
       event.preventDefault();
       const email = normalize($("invite-email").value);
+      if (email === ownEmail) {
+        $("portal-message").textContent = "본인 일정은 내 편집기에서 작성할 수 있습니다.";
+        return;
+      }
       if (email.includes("/")) return;
       $("invite-submit").disabled = true;
       try {
@@ -185,7 +191,7 @@ export async function openPortal() {
     $("logout").hidden = false;
     if (!emailVerified || !email) {view("portal-loading","이메일 확인을 완료해 주세요.");return null;}
     const admin = (await getDocFromServer(doc(portal,"admins",uid))).exists();
-    if (admin && !target) {await adminPanel();return null;}
+    if (admin && !target) {await adminPanel(uid,normalize(email));return null;}
 
     const id = target || uid;
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(id) || (!admin && id !== uid)) {
@@ -201,8 +207,9 @@ export async function openPortal() {
     }
 
     const record = await getDocFromServer(editorRef(id));
+    const readOnly = admin && id !== uid;
     if (!record.exists()) {
-      if (admin) {view("portal-loading","등록된 편집기를 찾지 못했습니다.");return null;}
+      if (readOnly) {view("portal-loading","등록된 편집기를 찾지 못했습니다.");return null;}
       view("portal-start");
       $("start-editor").addEventListener("click",async () => {
         $("start-editor").disabled = true;
@@ -225,12 +232,14 @@ export async function openPortal() {
     root.hidden = true;
     $("workspace").hidden = false;
     return {
-      readOnly:admin,
+      admin,
+      readOnly,
       revision:data.revision || 0,
       settings:settingsOf(data.settings),
       photo:typeof data.photo === "string" && /^data:image\/(webp|jpeg|png);base64,/.test(data.photo) ? data.photo : "",
       savedAt:data.savedAt ? dateText(data.savedAt) : "",
       async save({revision,settings,photo}) {
+        if (readOnly) throw new Error("다른 사용자의 편집기는 열람만 할 수 있습니다.");
         return runTransaction(db,async (tx) => {
           const ref = live(id);
           const before = (await tx.get(ref)).data();

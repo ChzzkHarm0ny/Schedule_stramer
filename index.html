@@ -105,6 +105,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
   </section>
   <section id="portal-admin" data-view hidden>
     <h2>편집기 관리</h2>
+    <p><a id="own-editor" class="btn" href="./">내 편집기</a></p>
     <form id="invite-form"><label class="field">허용할 이메일<input id="invite-email" type="email" maxlength="254" required></label>
     <button id="invite-submit" class="btn primary" type="submit">등록</button></form>
     <div class="table"><table><thead><tr><th>이메일</th><th>상태</th><th>개인 주소</th><th>최근 저장</th><th>접근 관리</th></tr></thead><tbody id="people"></tbody></table></div>
@@ -577,11 +578,11 @@ $("download").addEventListener("click", async () => {
   }
 });
 
+if (editor.admin) $("admin-back").hidden = false;
 if (editor.readOnly) {
   document.body.classList.add("read-only");
   $("download").hidden = true;
   $("export-options").hidden = true;
-  $("admin-back").hidden = false;
   $("save-status").textContent = editor.savedAt ? "관리자 열람 · 최근 저장 " + editor.savedAt : "관리자 열람 · 저장된 일정 없음";
 }
 refreshDates();
