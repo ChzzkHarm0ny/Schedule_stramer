@@ -1,0 +1,54 @@
+// 기존 Firestore 규칙의 match /databases/{database}/documents { ... } 안에 추가하세요.
+    match /schedulePortals/weekly-v1 {
+      function verified() {
+        return request.auth != null &&
+          request.auth.token.email_verified == true &&
+          request.auth.token.email is string;
+      }
+      function admin() {
+        return verified() &&
+          exists(/databases/$(database)/documents/schedulePortals/weekly-v1/admins/$(request.auth.uid));
+      }
+      function approved() {
+        let email = request.auth.token.email.lower();
+        return exists(/databases/$(database)/documents/schedulePortals/weekly-v1/invites/$(email)) &&
+          get(/databases/$(database)/documents/schedulePortals/weekly-v1/invites/$(email)).data.enabled == true;
+      }
+      function recipient(uid) {
+        return verified() && request.auth.uid == uid && approved();
+      }
+
+      match /admins/{uid} {
+        allow get: if verified() && request.auth.uid == uid;
+      }
+      match /invites/{email} {
+        allow get: if admin() || (verified() && request.auth.token.email.lower() == email);
+        allow list: if admin();
+        allow create, update: if admin() &&
+          request.resource.data.keys().hasOnly(['enabled']) &&
+          request.resource.data.enabled is bool;
+      }
+      match /editors/{uid} {
+        allow get: if admin() || recipient(uid);
+        allow list: if admin();
+        allow create: if recipient(uid) &&
+          request.resource.data.keys().hasOnly(['email','createdAt','updatedAt']) &&
+          request.resource.data.email == request.auth.token.email.lower() &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if recipient(uid) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']) &&
+          request.resource.data.updatedAt == request.time;
+        match /content/{part} {
+          allow get: if part == 'current' && (admin() || recipient(uid));
+          allow create, update: if part == 'current' && recipient(uid) &&
+            existsAfter(/databases/$(database)/documents/schedulePortals/weekly-v1/editors/$(uid)) &&
+            request.resource.data.keys().hasOnly(['settings','photo','revision','savedAt']) &&
+            request.resource.data.settings is string && request.resource.data.settings.size() <= 12000 &&
+            request.resource.data.photo is string && request.resource.data.photo.size() <= 850000 &&
+            (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+')) &&
+            request.resource.data.revision is int && request.resource.data.revision > 0 &&
+            request.resource.data.savedAt == request.time;
+        }
+      }
+    }

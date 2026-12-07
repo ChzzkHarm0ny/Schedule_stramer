@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방송 스케줄 편집기</title>
+<meta name="description" content="캐릭터와 색상을 바꾸고 주간 방송 일정을 PNG로 저장하는 편집기">
+<style>
+:root {color-scheme:light; --paper:#f5f4ef; --ink:#25231f; --dim:#686358; --line:#e5e0d5; --brand:#b8421b; --focus:#c64f25; font-family:system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+* {box-sizing:border-box}
+body {margin:0; background:var(--paper); color:var(--ink)}
+button,input,select {font:inherit}
+button {cursor:pointer}
+:focus-visible {outline:2px solid var(--focus); outline-offset:3px}
+header {position:sticky; top:0; z-index:1; border-bottom:1px solid var(--line); background:#fffdfa}
+.top {max-width:1660px; margin:auto; padding:16px 30px; display:flex; justify-content:space-between; align-items:center; gap:15px}
+.identity,.tools,.panel-heading,.row-head {display:flex; align-items:center; gap:11px}
+.mark {background:#f9e4d7; color:#a53712; border-radius:11px; display:grid; place-items:center; width:39px; height:39px; flex-shrink:0; font-size:24px}
+h1,h2,p {margin:0}
+h1 {font-size:19px; letter-spacing:-.045em}
+h2 {font-size:17px; letter-spacing:-.035em}
+.btn {border:1px solid var(--line); background:#fffdfa; color:var(--ink); padding:9px 13px; border-radius:8px; font-weight:700; font-size:14px; min-height:39px}
+.btn:hover {border-color:#bbae9d; background:#f8f3eb}
+.primary {background:#aa3815; border-color:#aa3815; color:white; white-space:nowrap}
+[hidden] {display:none !important}
+body.read-only main {display:block; max-width:1300px}
+body.read-only .editors {display:none}
+body.read-only .stage {position:static}
+.primary:hover {background:#8e2b0d; border-color:#8e2b0d}
+main {max-width:1660px; margin:auto; padding:26px 30px 44px; display:grid; grid-template-columns:minmax(336px,400px) minmax(0,1fr); gap:26px; align-items:start}
+.editors {display:grid; gap:14px}
+.panel {border:1px solid var(--line); background:#fffdfa; border-radius:15px; padding:17px}
+.panel-heading,.row-head {justify-content:space-between}
+.panel-heading {margin-bottom:14px}
+.field {display:grid; gap:6px; font-size:14px; font-weight:650; min-width:0}
+.fields {display:grid; gap:11px}
+input:not([type=color],[type=range],[type=file]),select {color:var(--ink); background:white; border:1px solid #d9d3c7; border-radius:7px; width:100%; min-width:0; min-height:37px; padding:6px 8px; font-size:14px}
+input[type=date] {font-variant-numeric:tabular-nums}
+input::placeholder {color:#777165}
+.week {display:grid; gap:7px}
+.day-row {display:grid; grid-template-columns:25px minmax(122px,.92fr) minmax(0,1fr); align-items:center; gap:6px}
+.day-name {font-weight:800; text-align:center; font-size:14px}
+.day-row:nth-child(n+6) .day-name {color:var(--brand)}
+.subtle {color:var(--dim); font-size:13px; line-height:1.55}
+.stage {position:sticky; top:88px; min-width:0; border:1px solid var(--line); border-radius:15px; background:#fffdfa; overflow:hidden}
+.stage .panel-heading {padding:15px 17px; margin:0; min-height:59px}
+.stage-frame {padding:clamp(10px,2vw,27px); background:#e9e6de}
+canvas {display:block; width:100%; height:auto; aspect-ratio:16 / 9; background:#ffce50; box-shadow:0 5px 17px #3522172b; touch-action:pan-y}
+canvas.draggable {cursor:grab; touch-action:none}
+canvas.dragging {cursor:grabbing}
+.stage footer {padding:11px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px}
+#resolution {min-height:32px; width:auto; max-width:100%; background:#fffdfa}
+.palette {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-top:13px}
+.swatch {display:grid; gap:6px; font-size:14px; font-weight:650}
+input[type=color] {width:100%; height:33px; padding:3px; background:white; border:1px solid #d9d3c7; border-radius:7px; cursor:pointer}
+.palette-actions {display:flex; flex-wrap:wrap; gap:6px; margin-top:11px}
+.palette-actions button {width:29px; height:27px; border:1px solid #0004; border-radius:7px}
+.upload {position:relative; display:flex; align-items:center; justify-content:center; text-align:center; gap:7px; border:1px dashed #bfaa97; padding:12px; border-radius:9px; background:#fbf5ec; font-size:14px; font-weight:750; cursor:pointer}
+.upload:focus-within,.upload:hover {border-color:var(--focus)}
+.upload input {position:absolute; inset:0; opacity:0; cursor:pointer; width:100%}
+.photo-actions {display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-top:9px}
+.photo-controls {margin-top:10px; display:grid; gap:5px}
+.photo-controls label {display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:6px; font-size:14px}
+input[type=range] {width:100%; accent-color:var(--brand); margin:0}
+.text-btn {border:0; background:transparent; color:#963513; font-size:13px; font-weight:750; min-height:29px; padding:3px 5px; border-radius:4px}
+.text-btn:hover {background:#f9e4d7}
+#notice:not(:empty) {position:fixed; bottom:16px; right:16px; max-width:min(460px,90vw); padding:10px 14px; border-radius:8px; background:#32271f; color:white; z-index:2; font-size:14px}
+#notice {margin:0}
+.sr {position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+@media(max-width:760px) {
+  .top {padding:12px 14px}
+  h1 {font-size:16px}
+  .mark {display:none}
+  main {grid-template-columns:minmax(0,1fr); padding:14px 12px 28px; gap:14px}
+  .stage {position:static; grid-row:1}
+  .stage footer {align-items:flex-start}
+}
+.portal {max-width:850px; margin:32px auto; line-height:1.55}
+.portal header {display:flex; justify-content:space-between; align-items:center; gap:12px; border:0; background:transparent}
+.portal section {margin-top:14px}
+.portal input {margin:5px 0; display:block; max-width:380px}
+.portal form {margin:10px 0}
+.portal a {color:#963513}
+.portal .table {overflow:auto}
+.portal table {width:100%; min-width:620px; border-collapse:collapse}
+.portal td,.portal th {border-bottom:1px solid var(--line); padding:8px; text-align:left}
+.portal td button {margin-left:6px}
+@media(max-width:885px) {.portal {margin:14px 12px}}
+</style>
+</head>
+<body>
+<div class="portal panel" id="portal">
+  <header><h1>방송 스케줄 편집기</h1><button id="logout" class="btn" type="button" hidden>로그아웃</button></header>
+  <section id="portal-loading" data-view></section>
+  <section id="portal-login" data-view hidden>
+    <h2>이메일로 로그인</h2>
+    <form id="login-form"><label class="field">이메일<input id="login-email" type="email" autocomplete="email" maxlength="254" required></label>
+    <button id="send-login" class="btn primary" type="submit">로그인 링크 보내기</button></form>
+  </section>
+  <section id="portal-start" data-view hidden>
+    <h2>개인 편집기 시작</h2>
+    <p>일정과 업로드한 이미지는 서버에 저장됩니다. 관리자는 저장한 일정과 이미지 배치를 화면에서 볼 수 있습니다.</p>
+    <button id="start-editor" class="btn primary" type="button">내 편집기 만들기</button>
+  </section>
+  <section id="portal-admin" data-view hidden>
+    <h2>편집기 관리</h2>
+    <form id="invite-form"><label class="field">허용할 이메일<input id="invite-email" type="email" maxlength="254" required></label>
+    <button id="invite-submit" class="btn primary" type="submit">등록</button></form>
+    <div class="table"><table><thead><tr><th>이메일</th><th>상태</th><th>개인 주소</th><th>최근 저장</th><th>접근 관리</th></tr></thead><tbody id="people"></tbody></table></div>
+  </section>
+  <p id="portal-message" role="status">불러오는 중…</p>
+</div>
+<div id="workspace" hidden>
+
+<header><div class="top"><div class="identity"><span class="mark" aria-hidden="true">▦</span><h1>방송 스케줄 편집기</h1></div><div class="tools"><a id="admin-back" href="./" hidden>관리 화면</a><button id="download" class="btn primary" type="button">PNG 저장</button></div></div></header>
+<main>
+  <div class="editors">
+    <section class="panel" aria-labelledby="schedule-heading">
+      <div class="panel-heading"><h2 id="schedule-heading">주간 일정</h2><button class="text-btn" id="clear-events" type="button">일정 내용 비우기</button></div>
+      <div class="fields">
+        <label class="field">시작 날짜<input type="date" id="start" min="1900-01-01" max="9999-12-25"></label>
+        <label class="field">주간 제목<input id="subtitle" maxlength="70" placeholder="날짜에 맞춰 자동 입력"></label>
+        <div id="week" class="week"></div>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="image-heading">
+      <div class="panel-heading"><h2 id="image-heading">왼쪽 이미지</h2><span class="subtle" id="photo-status"></span></div>
+      <label class="upload">이미지 선택 <input id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,image/svg+xml" aria-label="캐릭터 또는 사진 파일 선택"></label>
+      <div class="photo-actions"><button class="text-btn" id="remove-photo" type="button">이미지 숨기기</button><button class="text-btn" id="center-photo" type="button">위치·크기 초기화</button></div>
+      <div class="photo-controls">
+        <label>크기<input id="zoom" type="range" min="35" max="300" step="1"></label>
+        <label>좌우<input id="offsetX" type="range" min="-320" max="320" step="1"></label>
+        <label>상하<input id="offsetY" type="range" min="-400" max="400" step="1"></label>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="color-heading">
+      <div class="panel-heading"><h2 id="color-heading">배경과 색상</h2></div>
+      <label class="field">왼쪽 배경<select id="patternMode"><option value="diamond">마름모 패턴</option><option value="plain">단색</option></select></label>
+      <div class="palette">
+        <label class="swatch">바탕<input type="color" id="background"></label>
+        <label class="swatch">패턴·제목<input type="color" id="pattern"></label>
+        <label class="swatch">요일 라벨<input type="color" id="accent"></label>
+      </div>
+      <div class="palette-actions" id="presets" aria-label="색상 조합"></div>
+    </section>
+  </div>
+  <section class="stage" aria-labelledby="preview-heading">
+    <div class="panel-heading"><h2 id="preview-heading">미리보기</h2><span class="subtle">16:9</span></div>
+    <div class="stage-frame"><canvas id="art" width="1280" height="720" role="img" aria-label="주간 방송 스케줄 미리보기"></canvas></div>
+    <footer><p class="subtle" id="save-status">편집 내용은 서버에 자동 저장됩니다.</p><button class="text-btn" type="button" id="retry-save" hidden>다시 저장</button><label id="export-options"><span class="sr">PNG 해상도</span><select id="resolution"><option value="1">1280 × 720</option><option value="2">2560 × 1440</option></select></label></footer>
+  </section>
+</main>
+<p id="notice" role="status" aria-live="polite"></p>
+</div>
+<script type="module">
+const portal = await import("./portal.js").catch(() => {
+  document.getElementById("portal-message").textContent = "Firebase 연결을 불러오지 못했습니다. 인터넷 연결과 파일 업로드를 확인해 주세요.";
+  return null;
+});
+const editor = portal ? await portal.openPortal() : null;
+if (editor) openEditor(editor);
+
+function openEditor(editor) {
+const WIDTH = 1280, HEIGHT = 720, PHOTO_WIDTH = 540;
+const font = 'system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+const daysKo = ["일", "월", "화", "수", "목", "금", "토"];
+const daysEn = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const themes = [
+  ["오렌지", "#ffcf51", "#ff7222", "#c6531a"],
+  ["민트", "#c6ecdc", "#6dc7ae", "#246e5a"],
+  ["라벤더", "#ded3f4", "#b395e2", "#68469b"],
+  ["하늘", "#cce9fa", "#82c4ed", "#286591"],
+  ["로즈", "#ffdae0", "#f594ab", "#a63860"]
+];
+const defaults = {
+  start:currentMonday(), subtitle:"", overrides:Array(7).fill(""),
+  events:Array(7).fill(""),
+  background:themes[0][1], pattern:themes[0][2], accent:themes[0][3], patternMode:"diamond",
+  photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1
+};
+const $ = (id) => document.getElementById(id);
+const state = Object.assign(structuredClone(defaults), editor.settings);
+state.photo = editor.photo;
+let revision = editor.revision;
+let photoChange = null;
+let photoVersion = 0;
+let dirty = false;
+let saving = false;
+let conflict = false;
+let saveTimer;
+
+const canvas = $("art");
+const context = canvas.getContext("2d");
+const photo = new Image();
+let currentPhoto = "";
+let photoJob = 0;
+let noticeTimer;
+const inputs = ["start", "subtitle", "zoom", "offsetX", "offsetY", "background", "pattern", "accent", "patternMode", "resolution"];
+const numeric = ["zoom", "offsetX", "offsetY", "resolution"];
+
+function notice(message) {
+  $("notice").textContent = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { $("notice").textContent = ""; }, 4500);
+}
+
+function save() {
+  if (editor.readOnly || conflict) return;
+  dirty = true;
+  $("save-status").textContent = "저장 대기 중";
+  $("retry-save").hidden = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 500);
+}
+
+async function flushSave() {
+  if (editor.readOnly || saving || !dirty || conflict) return;
+  saving = true;
+  dirty = false;
+  let failed = false;
+  const sentPhotoVersion = photoVersion;
+  const {photo: preview, ...settings} = state;
+  $("save-status").textContent = "저장 중";
+  $("retry-save").hidden = true;
+  try {
+    revision = await editor.save({revision,settings,photo:photoChange});
+    if (sentPhotoVersion === photoVersion) photoChange = null;
+    $("save-status").textContent = dirty ? "저장 대기 중" : "서버에 저장되었습니다.";
+  } catch (error) {
+    dirty = true;
+    failed = true;
+    conflict = error.code === "editor-conflict";
+    $("save-status").textContent = conflict ? error.message : "서버에 저장하지 못했습니다. 연결과 사용 권한을 확인하고 다시 저장해 주세요.";
+    $("retry-save").hidden = conflict;
+  } finally {
+    saving = false;
+    if (dirty && !failed) void flushSave();
+  }
+}
+
+$("retry-save").addEventListener("click", flushSave);
+window.addEventListener("beforeunload", (event) => {
+  if (dirty || saving) event.preventDefault();
+});
+
+function currentMonday() {
+  const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts();
+  const get = (type) => today.find((part) => part.type === type).value;
+  const date = fromDate(`${get("year")}-${get("month")}-${get("day")}`);
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  return iso(date);
+}
+
+function fromDate(value) {
+  return new Date(value + "T12:00:00Z");
+}
+
+function iso(value) {
+  return value.toISOString().slice(0, 10);
+}
+
+function dateFor(index) {
+  if (state.overrides[index]) return fromDate(state.overrides[index]);
+  const date = fromDate(state.start);
+  date.setUTCDate(date.getUTCDate() + index);
+  return date;
+}
+
+function dateLabel(date) {
+  const [,month,day] = iso(date).split("-");
+  return `${month}.${day}.(${daysKo[date.getUTCDay()]})`;
+}
+
+function weekTitle() {
+  const date = fromDate(state.start);
+  const first = new Date(date);
+  first.setUTCDate(1);
+  const weekdayOffset = (first.getUTCDay() + 6) % 7;
+  const week = Math.ceil((date.getUTCDate() + weekdayOffset) / 7);
+  const ordinals = ["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째"];
+  return `${date.getUTCMonth() + 1}월 ${ordinals[week - 1]} 주 일정`;
+}
+
+function capsule(ctx, x, y, w, h, rad, fill) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, rad);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function boundedText(ctx, value, x, y, width, size, weight, fill, stroke) {
+  ctx.font = `${weight} ${size}px ${font}`;
+  const measured = ctx.measureText(value).width;
+  if (measured > width) {
+    ctx.font = `${weight} ${Math.max(14, size * width / measured)}px ${font}`;
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 10;
+    ctx.lineJoin = "round";
+    ctx.strokeText(value, x, y, width);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(value, x, y, width);
+}
+
+function contrast(color) {
+  const channels = color.slice(1).match(/../g).map((part) => parseInt(part, 16) / 255);
+  const [r,g,b] = channels.map((value) => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b > .36 ? "#171411" : "#fffdf7";
+}
+
+function diamond(ctx, x, y) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - 65);
+  ctx.lineTo(x + 50, y);
+  ctx.lineTo(x, y + 65);
+  ctx.lineTo(x - 50, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = state.background;
+  for (const offset of [-38,-26,20,32]) {
+    const above = offset < 0;
+    ctx.fillRect(x + offset, y + (above ? -75 : 9), 5, 67);
+  }
+  ctx.restore();
+}
+
+function paint(ctx) {
+  ctx.fillStyle = state.background;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, PHOTO_WIDTH, HEIGHT);
+  ctx.clip();
+  if (state.patternMode === "diamond") {
+    ctx.fillStyle = state.pattern;
+    for (let row = -1; row < 8; row++) {
+      for (let col = -1; col < 6; col++) {
+        diamond(ctx, col * 109 + (row % 2 ? 54 : 0), row * 105 + 22);
+      }
+    }
+  }
+  if (currentPhoto && photo.complete && photo.naturalWidth) {
+    const scale = Math.min(508 / photo.naturalWidth, 684 / photo.naturalHeight) * state.zoom / 100;
+    const w = photo.naturalWidth * scale, h = photo.naturalHeight * scale;
+    ctx.drawImage(photo, (PHOTO_WIDTH - w) / 2 + state.offsetX, (HEIGHT - h) / 2 + state.offsetY, w, h);
+  }
+  ctx.restore();
+
+  boundedText(ctx, "SCHEDULE", 909, 53, 640, 64, 950, state.pattern, "#fffdf7");
+  capsule(ctx, 637, 97, 520, 37, 19, state.pattern);
+  boundedText(ctx, state.subtitle.trim() || weekTitle(), 897, 117, 490, 27, 720, contrast(state.pattern));
+
+  for (let index = 0; index < 7; index++) {
+    const y = 152 + index * 79;
+    const date = dateFor(index);
+    capsule(ctx, 581, y, 658, 64, 32, "#fffefa");
+    capsule(ctx, 581, y, 93, 64, 28, state.accent);
+    boundedText(ctx, daysEn[date.getUTCDay()], 627.5, y + 34, 81, 27, 850, contrast(state.accent));
+    boundedText(ctx, dateLabel(date), 737, y + 34, 116, 27, 550, "#171411");
+    ctx.fillStyle = "#151411";
+    ctx.fillRect(801, y + 1, 7, 62);
+    boundedText(ctx, state.events[index], 1023.5, y + 34, 403, 32, 580, "#171411");
+  }
+}
+
+function refreshDates() {
+  $("subtitle").placeholder = weekTitle();
+  rows.forEach(({day, dateInput, eventInput}, index) => {
+    const date = dateFor(index);
+    const weekday = daysKo[date.getUTCDay()];
+    day.textContent = weekday;
+    dateInput.value = iso(date);
+    dateInput.setAttribute("aria-label", `${index + 1}번째 날짜`);
+    eventInput.setAttribute("aria-label", `${weekday}요일 일정`);
+  });
+}
+
+function loadPhoto() {
+  const next = state.photo;
+  $("photo-status").textContent = next ? "사용자 이미지" : "이미지 없음";
+  canvas.classList.toggle("draggable", !editor.readOnly && Boolean(next));
+  if (next === currentPhoto) return;
+  currentPhoto = next;
+  if (next) photo.src = next;
+  else photo.removeAttribute("src");
+}
+
+function render() {
+  paint(context);
+  const schedule = state.events.map((event, index) => `${dateLabel(dateFor(index))} ${event || "일정 없음"}`).join(", ");
+  canvas.setAttribute("aria-label", `${state.subtitle.trim() || weekTitle()}. ${schedule}`);
+}
+
+function commit() {
+  render();
+  save();
+}
+
+const rows = state.events.map((event, index) => {
+  const row = document.createElement("div");
+  row.className = "day-row";
+  const day = document.createElement("span");
+  day.className = "day-name";
+  const dateInput = document.createElement("input");
+  dateInput.type = "date";
+  dateInput.min = "1900-01-01";
+  dateInput.max = "9999-12-31";
+  const eventInput = document.createElement("input");
+  eventInput.maxLength = 100;
+  eventInput.placeholder = "방송 내용";
+  eventInput.value = event;
+  row.append(day,dateInput,eventInput);
+  $("week").append(row);
+  dateInput.addEventListener("change", () => {
+    if (!dateInput.validity.valid) {
+      refreshDates();
+      return;
+    }
+    state.overrides[index] = dateInput.value;
+    refreshDates();
+    commit();
+  });
+  eventInput.addEventListener("input", () => {
+    state.events[index] = eventInput.value;
+    commit();
+  });
+  return {day,dateInput,eventInput};
+});
+
+inputs.forEach((id) => {
+  const input = $(id);
+  input.value = state[id];
+  input.addEventListener(id === "start" ? "change" : "input", () => {
+    if (id === "start" && (!input.value || !input.validity.valid)) {
+      input.value = state.start;
+      return;
+    }
+    state[id] = numeric.includes(id) ? Number(input.value) : input.value;
+    if (id === "start") {
+      state.overrides.fill("");
+      refreshDates();
+    }
+    commit();
+  });
+});
+
+themes.forEach(([name, background, pattern, accent]) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.title = name;
+  button.setAttribute("aria-label", `${name} 색상 적용`);
+  button.style.background = `linear-gradient(135deg,${background} 49%,${accent} 52%)`;
+  button.addEventListener("click", () => {
+    Object.assign(state,{background,pattern,accent});
+    ["background","pattern","accent"].forEach((id) => { $(id).value = state[id]; });
+    commit();
+  });
+  $("presets").append(button);
+});
+
+function resetPhotoTransform() {
+  for (const id of ["zoom","offsetX","offsetY"]) {
+    state[id] = defaults[id];
+    $(id).value = state[id];
+  }
+}
+
+function setPhoto(value) {
+  photoJob++;
+  state.photo = value;
+  photoChange = value;
+  photoVersion++;
+  resetPhotoTransform();
+  loadPhoto();
+  commit();
+}
+
+$("remove-photo").addEventListener("click", () => setPhoto(""));
+$("center-photo").addEventListener("click", () => { resetPhotoTransform(); commit(); });
+$("clear-events").addEventListener("click", () => {
+  if (state.events.some(Boolean) && !window.confirm("일주일의 일정 내용을 모두 비울까요?")) return;
+  state.events.fill("");
+  rows.forEach(({eventInput}) => { eventInput.value = ""; });
+  commit();
+});
+
+photo.addEventListener("load", render);
+$("upload").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = "";
+  const job = ++photoJob;
+  const url = URL.createObjectURL(file);
+  try {
+    const inputImage = new Image();
+    inputImage.src = url;
+    await inputImage.decode();
+    if (job !== photoJob) return;
+    const buffer = document.createElement("canvas");
+    const maxSide = Math.max(inputImage.naturalWidth, inputImage.naturalHeight);
+    let imageData = "";
+    for (const size of [1500,1200,900,640,480,320]) {
+      const scale = Math.min(1,size / maxSide);
+      buffer.width = Math.max(1,Math.round(inputImage.naturalWidth * scale));
+      buffer.height = Math.max(1,Math.round(inputImage.naturalHeight * scale));
+      buffer.getContext("2d").drawImage(inputImage,0,0,buffer.width,buffer.height);
+      imageData = buffer.toDataURL("image/webp",.84);
+      if (imageData.length <= 850000) break;
+    }
+    if (imageData.length > 850000) {
+      notice("이미지가 너무 큽니다. 크기를 줄여 다시 선택해 주세요.");
+      return;
+    }
+    setPhoto(imageData);
+  } catch {
+    if (job === photoJob) notice("이미지를 읽을 수 없습니다. PNG, JPG 또는 WebP 파일을 선택해 주세요.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+
+let drag;
+canvas.addEventListener("pointerdown", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  if (editor.readOnly || !currentPhoto || event.button !== 0 || (event.clientX - rect.left) / rect.width * WIDTH >= PHOTO_WIDTH) return;
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,left:state.offsetX,top:state.offsetY,scale:WIDTH / rect.width};
+  canvas.setPointerCapture(event.pointerId);
+  canvas.classList.add("dragging");
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (drag?.id !== event.pointerId) return;
+  state.offsetX = Math.max(-320, Math.min(320, Math.round(drag.left + (event.clientX - drag.x) * drag.scale)));
+  state.offsetY = Math.max(-400, Math.min(400, Math.round(drag.top + (event.clientY - drag.y) * drag.scale)));
+  $("offsetX").value = state.offsetX;
+  $("offsetY").value = state.offsetY;
+  render();
+});
+canvas.addEventListener("lostpointercapture", () => {
+  drag = null;
+  canvas.classList.remove("dragging");
+  save();
+});
+
+$("download").addEventListener("click", async () => {
+  const button = $("download");
+  button.disabled = true;
+  try {
+    if (currentPhoto) await photo.decode();
+    const output = document.createElement("canvas");
+    output.width = WIDTH * state.resolution;
+    output.height = HEIGHT * state.resolution;
+    const ctx = output.getContext("2d");
+    ctx.scale(state.resolution,state.resolution);
+    paint(ctx);
+    const blob = await new Promise((resolve) => output.toBlob(resolve,"image/png"));
+    if (!blob) throw new Error("PNG 생성 실패");
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `방송_스케줄_${state.start}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    notice("PNG 저장을 시작했습니다.");
+  } catch {
+    notice("PNG를 만들 수 없습니다. 이미지가 표시되는지 확인하고 다시 시도해 주세요.");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+if (editor.readOnly) {
+  document.body.classList.add("read-only");
+  $("download").hidden = true;
+  $("export-options").hidden = true;
+  $("admin-back").hidden = false;
+  $("save-status").textContent = editor.savedAt ? "관리자 열람 · 최근 저장 " + editor.savedAt : "관리자 열람 · 저장된 일정 없음";
+}
+refreshDates();
+loadPhoto();
+render();
+}
+</script>
+</body>
+</html>
