@@ -97,6 +97,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
     <h2>이메일로 로그인</h2>
     <form id="login-form"><label class="field">이메일<input id="login-email" type="email" autocomplete="email" maxlength="254" required></label>
     <button id="send-login" class="btn primary" type="submit">로그인 링크 보내기</button></form>
+    <button id="google-login" class="btn" type="button" hidden>Google로 로그인</button>
   </section>
   <section id="portal-start" data-view hidden>
     <h2>개인 편집기 시작</h2>
@@ -156,7 +157,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 </div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getAuth, GoogleAuthProvider, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithPopup, signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {collection, doc, getDocFromServer, getDocsFromServer, getFirestore, runTransaction, serverTimestamp, setDoc} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 
@@ -199,12 +200,21 @@ function button(text,callback) {
 }
 
 function saveMessage(error) {
+  const reported = typeof error?.code === "string" ? error.code : "";
+  const code = /^auth\/[a-z0-9-]+$/.test(reported) ? reported : "";
   const text = {
     "auth/invalid-action-code":"링크가 만료되었거나 이미 사용되었습니다. 새 로그인 링크를 요청해 주세요.",
-    "auth/too-many-requests":"이메일 발송 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.",
-    "auth/unauthorized-domain":"Firebase에 이 사이트 주소를 허용 도메인으로 추가해 주세요."
+    "auth/quota-exceeded":"Firebase의 이메일 발송 한도를 초과했습니다. Google 계정이 있다면 Google로 로그인할 수 있습니다.",
+    "auth/too-many-requests":"로그인 요청이 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요.",
+    "auth/unauthorized-domain":"Firebase의 승인된 도메인에 이 사이트 주소를 추가해 주세요.",
+    "auth/unauthorized-continue-uri":"Firebase의 승인된 도메인에 이 사이트 주소를 추가해 주세요.",
+    "auth/operation-not-allowed":"Firebase에서 선택한 로그인 방법이 사용 설정되어 있는지 확인해 주세요.",
+    "auth/popup-blocked":"브라우저가 Google 로그인 팝업을 차단했습니다. 이 사이트의 팝업을 허용하고 다시 시도해 주세요.",
+    "auth/popup-closed-by-user":"Google 로그인 창이 닫혔습니다. 필요하면 다시 로그인할 수 있습니다.",
+    "auth/network-request-failed":"Firebase 인증 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요."
   };
-  $("portal-message").textContent = text[error.code] || "로그인 요청을 완료하지 못했습니다. 이메일과 Firebase 설정을 확인해 주세요.";
+  const message = text[code] || "로그인 요청을 완료하지 못했습니다. 이메일과 Firebase 설정을 확인해 주세요.";
+  $("portal-message").textContent = code ? `${message} (${code})` : message;
 }
 
 function settingsOf(raw) {
@@ -261,7 +271,25 @@ async function openPortal() {
           return;
         } catch (error) {saveMessage(error);}
       }
-    } else view("portal-login");
+    } else {
+      view("portal-login");
+      const google = $("google-login");
+      google.hidden = false;
+      google.addEventListener("click", async () => {
+        google.disabled = true;
+        $("send-login").disabled = true;
+        try {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({prompt:"select_account"});
+          await signInWithPopup(auth,provider);
+          location.replace(cleanUrl);
+        } catch (error) {saveMessage(error);}
+        finally {
+          google.disabled = false;
+          $("send-login").disabled = false;
+        }
+      });
+    }
 
     $("login-form").addEventListener("submit",async (event) => {
       event.preventDefault();
