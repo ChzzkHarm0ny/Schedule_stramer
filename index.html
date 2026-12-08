@@ -81,6 +81,14 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 .portal section {margin-top:14px}
 .portal input {margin:5px 0; display:block; max-width:380px}
 .portal form {margin:10px 0}
+.auth-buttons {display:flex; flex-wrap:wrap; gap:8px}
+#migration-options {margin-top:16px}
+#migration-options summary {cursor:pointer}
+#account-dialog {width:min(440px,calc(100% - 32px)); margin:auto; padding:20px}
+#account-dialog::backdrop {background:#17141170}
+#account-dialog form {margin-top:12px}
+#account-dialog .auth-buttons {margin-top:12px}
+#account-message {margin-top:10px}
 .portal a {color:#963513}
 .portal .table {overflow:auto}
 .portal table {width:100%; min-width:620px; border-collapse:collapse}
@@ -91,13 +99,34 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 </head>
 <body>
 <div class="portal panel" id="portal">
-  <header><h1>방송 스케줄 편집기</h1><button id="logout" class="btn" type="button" hidden>로그아웃</button></header>
+  <header><h1>방송 스케줄 편집기</h1><div class="auth-buttons"><button id="portal-account" class="btn" type="button" hidden>비밀번호 설정</button><button id="logout" class="btn" type="button" hidden>로그아웃</button></div></header>
   <section id="portal-loading" data-view></section>
   <section id="portal-login" data-view hidden>
-    <h2>이메일로 로그인</h2>
-    <form id="login-form"><label class="field">이메일<input id="login-email" type="email" autocomplete="email" maxlength="254" required></label>
-    <button id="send-login" class="btn primary" type="submit">로그인 링크 보내기</button></form>
-    <button id="google-login" class="btn" type="button" hidden>Google로 로그인</button>
+    <h2>로그인</h2>
+    <p class="subtle">로그인과 접근 승인에는 이메일과 계정 ID가 사용됩니다. 저장한 일정과 업로드한 이미지는 본인과 운영자가 열람할 수 있습니다.</p>
+    <form id="password-form">
+      <label class="field">이메일<input id="password-email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label class="field">비밀번호<input id="login-password" type="password" autocomplete="current-password" required></label>
+      <div class="auth-buttons">
+        <button class="btn primary" id="password-signin" type="submit">로그인</button>
+        <button class="btn" id="password-register" type="submit">첫 가입</button>
+        <button class="text-btn" id="password-reset" type="button">비밀번호 재설정</button>
+      </div>
+    </form>
+    <button id="google-login" class="btn" type="button">Google로 로그인</button>
+    <details id="migration-options">
+      <summary>기존 이메일 링크로 로그인</summary>
+      <p class="subtle">기존 링크로 한 번 로그인한 뒤 비밀번호를 설정하면 같은 편집기를 계속 사용할 수 있습니다.</p>
+      <form id="login-form"><label class="field">기존 이메일<input id="login-email" type="email" autocomplete="email" maxlength="254" required></label>
+      <button id="send-login" class="btn" type="submit">기존 로그인 링크 보내기</button></form>
+    </details>
+  </section>
+  <section id="portal-verify" data-view hidden>
+    <h2>이메일 확인</h2>
+    <div class="auth-buttons">
+      <button id="verify-check" class="btn primary" type="button">인증 완료 확인</button>
+      <button id="verify-resend" class="btn" type="button">확인 메일 다시 보내기</button>
+    </div>
   </section>
   <section id="portal-start" data-view hidden>
     <h2>개인 편집기 시작</h2>
@@ -115,7 +144,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 </div>
 <div id="workspace" hidden>
 
-<header><div class="top"><div class="identity"><span class="mark" aria-hidden="true">▦</span><h1>방송 스케줄 편집기</h1></div><div class="tools"><a id="admin-back" href="./" hidden>관리 화면</a><button id="download" class="btn primary" type="button">PNG 저장</button></div></div></header>
+<header><div class="top"><div class="identity"><span class="mark" aria-hidden="true">▦</span><h1>방송 스케줄 편집기</h1></div><div class="tools"><button id="workspace-account" class="btn" type="button" hidden>비밀번호 설정</button><a id="admin-back" href="./" hidden>관리 화면</a><button id="download" class="btn primary" type="button">PNG 저장</button></div></div></header>
 <main>
   <div class="editors">
     <section class="panel" aria-labelledby="schedule-heading">
@@ -155,9 +184,26 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 </main>
 <p id="notice" role="status" aria-live="polite"></p>
 </div>
+<dialog class="panel" id="account-dialog" aria-labelledby="account-heading">
+  <h2 id="account-heading">비밀번호 설정</h2>
+  <p class="subtle" id="account-email"></p>
+  <form id="account-form">
+    <label class="field">새 비밀번호<input id="account-new-password" type="password" minlength="6" autocomplete="new-password" required></label>
+    <div class="auth-buttons">
+      <button id="account-save" class="btn primary" type="submit">비밀번호 저장</button>
+      <button id="account-cancel" class="btn" type="button">닫기</button>
+    </div>
+    <p id="account-message" role="status"></p>
+  </form>
+</dialog>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth, GoogleAuthProvider, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithPopup, signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  createUserWithEmailAndPassword, EmailAuthProvider, getAuth, GoogleAuthProvider,
+  isSignInWithEmailLink, linkWithCredential, sendEmailVerification, sendPasswordResetEmail,
+  sendSignInLinkToEmail, signInWithEmailAndPassword, signInWithEmailLink, signInWithPopup,
+  signOut, updatePassword
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {collection, doc, getDocFromServer, getDocsFromServer, getFirestore, runTransaction, serverTimestamp, setDoc} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 
@@ -199,12 +245,20 @@ function button(text,callback) {
   return element;
 }
 
-function saveMessage(error) {
+function saveMessage(error, output = $("portal-message")) {
   const reported = typeof error?.code === "string" ? error.code : "";
   const code = /^auth\/[a-z0-9-]+$/.test(reported) ? reported : "";
   const text = {
     "auth/invalid-action-code":"링크가 만료되었거나 이미 사용되었습니다. 새 로그인 링크를 요청해 주세요.",
-    "auth/quota-exceeded":"Firebase의 이메일 발송 한도를 초과했습니다. Google 계정이 있다면 Google로 로그인할 수 있습니다.",
+    "auth/quota-exceeded":"Firebase의 이메일 발송 한도를 초과했습니다.",
+    "auth/weak-password":"Firebase에서 요구하는 비밀번호 길이와 조건을 확인해 주세요.",
+    "auth/password-does-not-meet-requirements":"Firebase에서 요구하는 비밀번호 길이와 조건을 확인해 주세요.",
+    "auth/email-already-in-use":"이미 사용 중인 이메일입니다. 기존 계정으로 로그인하거나 비밀번호를 재설정해 주세요.",
+    "auth/user-not-found":"이메일 또는 비밀번호를 확인해 주세요.",
+    "auth/wrong-password":"이메일 또는 비밀번호를 확인해 주세요.",
+    "auth/invalid-credential":"이메일 또는 비밀번호를 확인해 주세요.",
+    "auth/requires-recent-login":"보안상 다시 로그인한 직후 비밀번호를 설정해 주세요.",
+    "auth/credential-already-in-use":"현재 계정에 연결할 수 없습니다. 같은 이메일의 기존 계정으로 로그인해 주세요.",
     "auth/too-many-requests":"로그인 요청이 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요.",
     "auth/unauthorized-domain":"Firebase의 승인된 도메인에 이 사이트 주소를 추가해 주세요.",
     "auth/unauthorized-continue-uri":"Firebase의 승인된 도메인에 이 사이트 주소를 추가해 주세요.",
@@ -214,7 +268,7 @@ function saveMessage(error) {
     "auth/network-request-failed":"Firebase 인증 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요."
   };
   const message = text[code] || "로그인 요청을 완료하지 못했습니다. 이메일과 Firebase 설정을 확인해 주세요.";
-  $("portal-message").textContent = code ? `${message} (${code})` : message;
+  output.textContent = code ? `${message} (${code})` : message;
 }
 
 function settingsOf(raw) {
@@ -256,25 +310,140 @@ async function openPortal() {
     catch {view("portal-loading","로그아웃하지 못했습니다. 다시 시도해 주세요.");}
   });
 
+  const clearLinkEmail = () => {try {localStorage.removeItem(emailKey);} catch {}};
+
+  function passwordLogin() {
+    const form = $("password-form");
+    const submit = $("password-signin");
+    const register = $("password-register");
+    const forgotten = $("password-reset");
+    form.addEventListener("submit",async (event) => {
+      event.preventDefault();
+      const email = normalize($("password-email").value);
+      const password = $("login-password").value;
+      submit.disabled = register.disabled = forgotten.disabled = true;
+      try {
+        if (event.submitter === register) {
+          const {user} = await createUserWithEmailAndPassword(auth,email,password);
+          showVerification(user);
+          try {
+            await sendEmailVerification(user,{url:cleanUrl});
+            $("portal-message").textContent = "확인 메일을 보냈습니다. 메일의 링크를 열어 주세요.";
+          } catch (error) {saveMessage(error);}
+        } else {
+          const {user} = await signInWithEmailAndPassword(auth,email,password);
+          if (!user.emailVerified) {
+            await user.reload();
+            if (!user.emailVerified) {showVerification(user);return;}
+            await user.getIdToken(true);
+          }
+          location.replace(cleanUrl);
+        }
+      } catch (error) {saveMessage(error);}
+      finally {
+        $("login-password").value = "";
+        submit.disabled = register.disabled = forgotten.disabled = false;
+      }
+    });
+    forgotten.addEventListener("click",async () => {
+      const input = $("password-email");
+      if (!input.reportValidity()) return;
+      submit.disabled = register.disabled = forgotten.disabled = true;
+      const sentMessage = "해당 이메일에 계정이 있으면 비밀번호 재설정 메일이 도착합니다.";
+      try {
+        await sendPasswordResetEmail(auth,normalize(input.value),{url:cleanUrl});
+        $("portal-message").textContent = sentMessage;
+      } catch (error) {
+        if (error.code === "auth/user-not-found") $("portal-message").textContent = sentMessage;
+        else saveMessage(error);
+      } finally {submit.disabled = register.disabled = forgotten.disabled = false;}
+    });
+  }
+
+  function showVerification(user) {
+    $("logout").hidden = false;
+    view("portal-verify","받은 메일의 확인 링크를 연 뒤, 아래 버튼으로 인증 상태를 확인해 주세요.");
+    $("verify-resend").onclick = async () => {
+      const send = $("verify-resend");
+      send.disabled = true;
+      try {
+        await sendEmailVerification(user,{url:cleanUrl});
+        $("portal-message").textContent = "확인 메일을 다시 보냈습니다.";
+      } catch (error) {saveMessage(error);}
+      finally {send.disabled = false;}
+    };
+    $("verify-check").onclick = async () => {
+      const check = $("verify-check");
+      check.disabled = true;
+      try {
+        await user.reload();
+        if (!user.emailVerified) {
+          $("portal-message").textContent = "아직 이메일이 확인되지 않았습니다. 메일의 확인 링크를 먼저 열어 주세요.";
+          return;
+        }
+        await user.getIdToken(true);
+        location.replace(cleanUrl);
+      } catch (error) {saveMessage(error);}
+      finally {check.disabled = false;}
+    };
+  }
+
+  function accountPassword(user) {
+    const dialog = $("account-dialog");
+    const status = $("account-message");
+    const field = $("account-new-password");
+    const submit = $("account-save");
+    for (const id of ["portal-account","workspace-account"]) {
+      $(id).hidden = false;
+      $(id).addEventListener("click",() => {
+        field.value = "";
+        status.textContent = "";
+        dialog.showModal();
+      });
+    }
+    $("account-email").textContent = user.email;
+    $("account-cancel").addEventListener("click",() => dialog.close());
+    $("account-form").addEventListener("submit",async (event) => {
+      event.preventDefault();
+      submit.disabled = true;
+      status.textContent = "";
+      try {
+        if (user.providerData.some((provider) => provider.providerId === "password")) {
+          await updatePassword(user,field.value);
+        } else {
+          await linkWithCredential(user,EmailAuthProvider.credential(user.email,field.value));
+        }
+        status.textContent = "비밀번호를 저장했습니다. 다음부터 같은 이메일과 비밀번호로 로그인할 수 있습니다.";
+      } catch (error) {saveMessage(error,status);}
+      finally {
+        field.value = "";
+        submit.disabled = false;
+      }
+    });
+  }
+
   async function signInForm() {
     const fromLink = isSignInWithEmailLink(auth,location.href);
     if (fromLink) {
+      $("password-form").hidden = true;
+      $("migration-options").open = true;
+      $("google-login").hidden = true;
       $("send-login").textContent = "이메일 확인";
-      view("portal-login","로그인 링크를 요청할 때 사용한 이메일을 입력하세요.");
+      view("portal-login","기존 로그인 링크를 요청할 때 사용한 이메일을 입력하세요.");
       let remembered;
       try {remembered = localStorage.getItem(emailKey);} catch {}
       if (remembered) {
         try {
           await signInWithEmailLink(auth,remembered,location.href);
-          try {localStorage.removeItem(emailKey);} catch {}
+          clearLinkEmail();
           location.replace(cleanUrl);
           return;
         } catch (error) {saveMessage(error);}
       }
     } else {
       view("portal-login");
+      passwordLogin();
       const google = $("google-login");
-      google.hidden = false;
       google.addEventListener("click", async () => {
         google.disabled = true;
         $("send-login").disabled = true;
@@ -298,7 +467,7 @@ async function openPortal() {
       try {
         if (fromLink) {
           await signInWithEmailLink(auth,email,location.href);
-          try {localStorage.removeItem(emailKey);} catch {}
+          clearLinkEmail();
           location.replace(cleanUrl);
         } else {
           await sendSignInLinkToEmail(auth,email,{url:cleanUrl,handleCodeInApp:true});
@@ -373,9 +542,16 @@ async function openPortal() {
       await signInForm();
       return null;
     }
-    const {uid,email,emailVerified} = auth.currentUser;
+    const user = auth.currentUser;
+    if (!user.emailVerified) {
+      await user.reload();
+      if (!user.emailVerified) {showVerification(user);return null;}
+      await user.getIdToken(true);
+    }
+    const {uid,email} = user;
     $("logout").hidden = false;
-    if (!emailVerified || !email) {view("portal-loading","이메일 확인을 완료해 주세요.");return null;}
+    if (!email) {view("portal-loading","계정 이메일을 확인할 수 없습니다.");return null;}
+    accountPassword(user);
     const admin = (await getDocFromServer(doc(portal,"admins",uid))).exists();
     if (admin && !target) {await adminPanel(uid,normalize(email));return null;}
 
