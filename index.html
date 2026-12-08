@@ -51,6 +51,11 @@ canvas.draggable {cursor:grab; touch-action:none}
 canvas.dragging {cursor:grabbing}
 .stage footer {padding:11px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px}
 #resolution {min-height:32px; width:auto; max-width:100%; background:#fffdfa}
+.background-fields {display:grid; gap:10px; margin-top:12px}
+.background-fields .pair {display:grid; grid-template-columns:1fr 1fr; gap:9px}
+.background-fields .range-head {display:flex; justify-content:space-between; align-items:center}
+.background-fields output {font-variant-numeric:tabular-nums; color:var(--dim); font-size:12px}
+.background-fields .group-label {font-size:13px; font-weight:750; color:var(--dim); margin-top:3px}
 .palette {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-top:13px}
 .swatch {display:grid; gap:6px; font-size:14px; font-weight:650}
 input[type=color] {width:100%; height:33px; padding:3px; background:white; border:1px solid #d9d3c7; border-radius:7px; cursor:pointer}
@@ -156,11 +161,29 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
     </section>
     <section class="panel" aria-labelledby="color-heading">
       <div class="panel-heading"><h2 id="color-heading">배경과 색상</h2></div>
-      <label class="field">왼쪽 배경<select id="patternMode"><option value="diamond">마름모 패턴</option><option value="plain">단색</option></select></label>
-      <div class="palette">
-        <label class="swatch">바탕<input type="color" id="background"></label>
-        <label class="swatch">패턴·제목<input type="color" id="pattern"></label>
-        <label class="swatch">요일 라벨<input type="color" id="accent"></label>
+      <div class="background-fields">
+        <label class="field">배경 색상 방식<select id="backgroundMode"><option value="solid">단색</option><option value="split">복수색 · 색상 분할</option><option value="gradient">복수색 · 그라데이션</option></select></label>
+        <label class="field" id="color-count-field" hidden>색상 수<select id="backgroundColorCount"><option value="2">2색</option><option value="3">3색</option></select></label>
+        <div class="palette" style="margin-top:0">
+          <label class="swatch">배경 1<input type="color" id="background"></label>
+          <label class="swatch" id="background2-field" hidden>배경 2<input type="color" id="background2"></label>
+          <label class="swatch" id="background3-field" hidden>배경 3<input type="color" id="background3"></label>
+        </div>
+        <label class="field" id="background-angle-field" hidden><span class="range-head">색상 방향<output id="backgroundAngle-value"></output></span><input type="range" id="backgroundAngle" min="0" max="359" step="1"></label>
+        <label class="field" id="background-split-field" hidden><span class="range-head">분할 위치<output id="backgroundSplit-value"></output></span><input type="range" id="backgroundSplit" min="10" max="90" step="1"></label>
+        <div class="group-label">패턴 설정</div>
+        <label class="field">패턴 종류<select id="patternMode"><option value="plain">패턴 없음</option><option value="diamond">마름모 (기존)</option><option value="dots">도트</option><option value="stripes">사선</option><option value="horizontal">가로 줄무늬</option><option value="vertical">세로 줄무늬</option><option value="checker">체커보드</option><option value="grid">격자</option><option value="gingham">깅엄 체크</option><option value="hearts">하트</option><option value="stars">별</option><option value="waves">물결</option><option value="hexagon">육각형</option></select></label>
+        <div id="pattern-controls" class="fields">
+          <div class="pair"><label class="swatch">패턴 색상<input type="color" id="pattern"></label><label class="field">적용 범위<select id="patternArea"><option value="left">왼쪽 이미지 영역</option><option value="full">전체 배경</option><option value="right">오른쪽 일정 영역</option></select></label></div>
+          <label class="field"><span class="range-head">패턴 크기<output id="patternScale-value"></output></span><input type="range" id="patternScale" min="25" max="200" step="5"></label>
+          <label class="field"><span class="range-head">패턴 불투명도<output id="patternOpacity-value"></output></span><input type="range" id="patternOpacity" min="0" max="100" step="1"></label>
+        </div>
+        <div class="group-label">일정 색상</div>
+        <div class="palette" style="margin-top:0">
+          <label class="swatch">제목<input type="color" id="titleColor"></label>
+          <label class="swatch">요일 라벨<input type="color" id="accent"></label>
+          <label class="swatch">일정 카드<input type="color" id="cardColor"></label>
+        </div>
       </div>
       <div class="palette-actions" id="presets" aria-label="색상 조합"></div>
     </section>
@@ -233,6 +256,7 @@ function saveMessage(error, output = $("portal-message")) {
   output.textContent = code ? `${message} (${code})` : message;
 }
 
+const patternModes = ["plain","diamond","dots","stripes","horizontal","vertical","checker","grid","gingham","hearts","stars","waves","hexagon"];
 function settingsOf(raw) {
   if (typeof raw !== "string") return null;
   try {
@@ -247,9 +271,20 @@ function settingsOf(raw) {
     if (!Array.isArray(events) || events.length !== 7 || events.some((event) => typeof event !== "string" || event.length > 100)) return null;
     if (!Array.isArray(overrides) || overrides.length !== 7 || overrides.some((d) => d !== "" && !date(d))) return null;
     if (![background,pattern,accent].every((v) => typeof v === "string" && /^#[a-f0-9]{6}$/i.test(v))) return null;
-    if (!["diamond","plain"].includes(patternMode) || ![1,2].includes(resolution)) return null;
+    if (!patternModes.includes(patternMode) || ![1,2].includes(resolution)) return null;
     if (![[zoom,35,300],[offsetX,-320,320],[offsetY,-400,400]].every(([v,min,max]) => Number.isInteger(v) && v >= min && v <= max)) return null;
-    return {start,subtitle,events,overrides,background,pattern,accent,patternMode,zoom,offsetX,offsetY,resolution};
+    // Old saved schedules did not include these fields. Fall back individually.
+    const color = (v, fallback) => typeof v === "string" && /^#[a-f0-9]{6}$/i.test(v) ? v : fallback;
+    const choice = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
+    const integer = (v, min, max, fallback) => Number.isInteger(v) && v >= min && v <= max ? v : fallback;
+    return {start,subtitle,events,overrides,background,pattern,accent,patternMode,zoom,offsetX,offsetY,resolution,
+      backgroundMode:choice(value.backgroundMode,["solid","split","gradient"],"solid"),
+      backgroundColorCount:choice(value.backgroundColorCount,[2,3],2),
+      background2:color(value.background2,pattern), background3:color(value.background3,"#ffffff"),
+      backgroundAngle:integer(value.backgroundAngle,0,359,0), backgroundSplit:integer(value.backgroundSplit,10,90,42),
+      patternArea:choice(value.patternArea,["left","full","right"],"left"),
+      patternScale:integer(value.patternScale,25,200,100), patternOpacity:integer(value.patternOpacity,0,100,100),
+      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa")};
   } catch {return null;}
 }
 
@@ -509,7 +544,9 @@ const defaults = {
   start:currentMonday(), subtitle:"", overrides:Array(7).fill(""),
   events:Array(7).fill(""),
   background:themes[0][1], pattern:themes[0][2], accent:themes[0][3], patternMode:"diamond",
-  photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1
+  backgroundMode:"solid", backgroundColorCount:2, background2:themes[0][2], background3:"#ffffff",
+  backgroundAngle:0, backgroundSplit:42, patternArea:"left", patternScale:100, patternOpacity:100,
+  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1
 };
 const $ = (id) => document.getElementById(id);
 const state = Object.assign(structuredClone(defaults), editor.settings);
@@ -529,8 +566,18 @@ const photo = new Image();
 let currentPhoto = "";
 let photoJob = 0;
 let noticeTimer;
-const inputs = ["start", "subtitle", "zoom", "offsetX", "offsetY", "background", "pattern", "accent", "patternMode", "resolution"];
-const numeric = ["zoom", "offsetX", "offsetY", "resolution"];
+const inputs = ["start", "subtitle", "zoom", "offsetX", "offsetY", "background", "pattern", "accent", "patternMode", "resolution", "backgroundMode", "backgroundColorCount", "background2", "background3", "backgroundAngle", "backgroundSplit", "patternArea", "patternScale", "patternOpacity", "titleColor", "cardColor"];
+const numeric = ["zoom", "offsetX", "offsetY", "resolution", "backgroundColorCount", "backgroundAngle", "backgroundSplit", "patternScale", "patternOpacity"];
+function refreshBackgroundControls() {
+  const multi = state.backgroundMode !== "solid";
+  $("color-count-field").hidden = !multi;
+  $("background2-field").hidden = !multi;
+  $("background3-field").hidden = !multi || state.backgroundColorCount !== 3;
+  $("background-angle-field").hidden = !multi;
+  $("background-split-field").hidden = state.backgroundMode !== "split" || state.backgroundColorCount !== 2;
+  $("pattern-controls").hidden = state.patternMode === "plain";
+  for (const id of ["backgroundAngle","backgroundSplit","patternScale","patternOpacity"]) $(id+"-value").textContent = state[id]+(id === "backgroundAngle" ? "°" : "%");
+}
 
 function notice(message) {
   $("notice").textContent = message;
@@ -671,38 +718,100 @@ function contrast(color) {
 }
 
 function diamond(ctx, x, y) {
-  ctx.beginPath();
-  ctx.moveTo(x, y - 65);
-  ctx.lineTo(x + 50, y);
-  ctx.lineTo(x, y + 65);
-  ctx.lineTo(x - 50, y);
-  ctx.closePath();
-  ctx.fill();
   ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x,y-65); ctx.lineTo(x+50,y); ctx.lineTo(x,y+65); ctx.lineTo(x-50,y); ctx.closePath();
   ctx.clip();
-  ctx.fillStyle = state.background;
+  // Transparent cuts preserve the base color or gradient under the original motif.
+  ctx.beginPath();
+  ctx.rect(x-50,y-65,100,130);
   for (const offset of [-38,-26,20,32]) {
-    const above = offset < 0;
-    ctx.fillRect(x + offset, y + (above ? -75 : 9), 5, 67);
+    const top = offset < 0 ? y-65 : y+9;
+    const bottom = offset < 0 ? y-8 : y+65;
+    ctx.rect(x+offset,top,5,bottom-top);
+  }
+  ctx.fill("evenodd");
+  ctx.restore();
+}
+
+function paintBackground(ctx) {
+  if (state.backgroundMode === "solid") {
+    ctx.fillStyle = state.background;
+  } else {
+    const angle = state.backgroundAngle * Math.PI / 180;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const extent = (Math.abs(dx)*WIDTH + Math.abs(dy)*HEIGHT)/2;
+    const gradient = ctx.createLinearGradient(WIDTH/2-dx*extent,HEIGHT/2-dy*extent,WIDTH/2+dx*extent,HEIGHT/2+dy*extent);
+    const three = state.backgroundColorCount === 3;
+    const colors = three ? [state.background,state.background2,state.background3] : [state.background,state.background2];
+    if (state.backgroundMode === "gradient") {
+      colors.forEach((color,i) => gradient.addColorStop(i/(colors.length-1),color));
+    } else if (three) {
+      colors.forEach((color,i) => {gradient.addColorStop(i/3,color); gradient.addColorStop((i+1)/3,color);});
+    } else {
+      const cut = state.backgroundSplit/100;
+      gradient.addColorStop(0,colors[0]); gradient.addColorStop(cut,colors[0]);
+      gradient.addColorStop(cut,colors[1]); gradient.addColorStop(1,colors[1]);
+    }
+    ctx.fillStyle = gradient;
+  }
+  ctx.fillRect(0,0,WIDTH,HEIGHT);
+}
+
+function paintPattern(ctx) {
+  if (state.patternMode === "plain" || state.patternOpacity === 0) return;
+  const x0 = state.patternArea === "right" ? PHOTO_WIDTH : 0;
+  const width = state.patternArea === "left" ? PHOTO_WIDTH : WIDTH-x0;
+  const scale = state.patternScale/100;
+  const w = width/scale, h = HEIGHT/scale;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0,0,width,HEIGHT); ctx.clip();
+  ctx.translate(x0,0); ctx.scale(scale,scale);
+  ctx.globalAlpha *= state.patternOpacity/100;
+  ctx.fillStyle = ctx.strokeStyle = state.pattern;
+  const mode = state.patternMode;
+  if (mode === "diamond") {
+    for (let r=-1;r<=Math.ceil(h/105)+1;r++) for(let c=-1;c<=Math.ceil(w/109)+1;c++) diamond(ctx,c*109+(r%2?54:0),r*105+22);
+  } else if (mode === "stripes") {
+    ctx.lineWidth=18; ctx.beginPath();
+    for(let x=-h;x<w+50;x+=50){ctx.moveTo(x,h);ctx.lineTo(x+h,0);} ctx.stroke();
+  } else if (mode === "horizontal" || mode === "vertical") {
+    const horizontal = mode === "horizontal";
+    for(let p=0;p<(horizontal?h:w);p+=52) ctx.fillRect(horizontal?0:p,horizontal?p:0,horizontal?w:22,horizontal?22:h);
+  } else if (mode === "grid" || mode === "gingham") {
+    const line = mode === "grid"?4:22;
+    if(mode === "gingham") ctx.globalAlpha *= .5;
+    for(let x=0;x<w;x+=50) ctx.fillRect(x,0,line,h);
+    for(let y=0;y<h;y+=50) ctx.fillRect(0,y,w,line);
+  } else if (mode === "checker") {
+    for(let r=0;r<h/48;r++) for(let c=0;c<w/48;c++) if((r+c)%2===0) ctx.fillRect(c*48,r*48,48,48);
+  } else if (mode === "waves") {
+    ctx.lineWidth=5;
+    for(let y=-24;y<h+48;y+=45){ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<w+64;x+=64)ctx.bezierCurveTo(x+16,y-22,x+48,y+22,x+64,y);ctx.stroke();}
+  } else if (mode === "hexagon") {
+    const r=29, step=Math.sqrt(3)*r; ctx.lineWidth=3;
+    for(let row=-1;row<h/(1.5*r)+1;row++) for(let col=-1;col<w/step+1;col++) {
+      const x=col*step+(row%2?step/2:0), y=row*1.5*r; ctx.beginPath();
+      for(let i=0;i<6;i++){const a=(60*i-90)*Math.PI/180;const px=x+r*Math.cos(a),py=y+r*Math.sin(a);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.stroke();
+    }
+  } else {
+    for(let row=-1;row<h/70+1;row++) for(let col=-1;col<w/70+1;col++) {
+      const x=col*70+(row%2?35:0), y=row*70+30; ctx.beginPath();
+      if(mode === "dots") ctx.arc(x,y,12,0,Math.PI*2);
+      if(mode === "hearts") {ctx.moveTo(x,y+17);ctx.bezierCurveTo(x-32,y-4,x-17,y-26,x,y-11);ctx.bezierCurveTo(x+17,y-26,x+32,y-4,x,y+17);ctx.closePath();}
+      if(mode === "stars") {for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?9:21;const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();}
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
 
 function paint(ctx) {
-  ctx.fillStyle = state.background;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  paintBackground(ctx);
+  paintPattern(ctx);
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, PHOTO_WIDTH, HEIGHT);
   ctx.clip();
-  if (state.patternMode === "diamond") {
-    ctx.fillStyle = state.pattern;
-    for (let row = -1; row < 8; row++) {
-      for (let col = -1; col < 6; col++) {
-        diamond(ctx, col * 109 + (row % 2 ? 54 : 0), row * 105 + 22);
-      }
-    }
-  }
   if (currentPhoto && photo.complete && photo.naturalWidth) {
     const scale = Math.min(508 / photo.naturalWidth, 684 / photo.naturalHeight) * state.zoom / 100;
     const w = photo.naturalWidth * scale, h = photo.naturalHeight * scale;
@@ -710,20 +819,21 @@ function paint(ctx) {
   }
   ctx.restore();
 
-  boundedText(ctx, "SCHEDULE", 909, 53, 640, 64, 950, state.pattern, "#fffdf7");
-  capsule(ctx, 637, 97, 520, 37, 19, state.pattern);
-  boundedText(ctx, state.subtitle.trim() || weekTitle(), 897, 117, 490, 27, 720, contrast(state.pattern));
+  boundedText(ctx, "SCHEDULE", 909, 53, 640, 64, 950, state.titleColor, "#fffdf7");
+  capsule(ctx, 637, 97, 520, 37, 19, state.titleColor);
+  boundedText(ctx, state.subtitle.trim() || weekTitle(), 897, 117, 490, 27, 720, contrast(state.titleColor));
 
   for (let index = 0; index < 7; index++) {
     const y = 152 + index * 79;
     const date = dateFor(index);
-    capsule(ctx, 581, y, 658, 64, 32, "#fffefa");
+    capsule(ctx, 581, y, 658, 64, 32, state.cardColor);
     capsule(ctx, 581, y, 93, 64, 28, state.accent);
     boundedText(ctx, daysEn[date.getUTCDay()], 627.5, y + 34, 81, 27, 850, contrast(state.accent));
-    boundedText(ctx, dateLabel(date), 737, y + 34, 116, 27, 550, "#171411");
-    ctx.fillStyle = "#151411";
+    const cardInk = contrast(state.cardColor);
+    boundedText(ctx, dateLabel(date), 737, y + 34, 116, 27, 550, cardInk);
+    ctx.fillStyle = cardInk;
     ctx.fillRect(801, y + 1, 7, 62);
-    boundedText(ctx, state.events[index], 1023.5, y + 34, 403, 32, 580, "#171411");
+    boundedText(ctx, state.events[index], 1023.5, y + 34, 403, 32, 580, cardInk);
   }
 }
 
@@ -800,6 +910,7 @@ inputs.forEach((id) => {
       return;
     }
     state[id] = numeric.includes(id) ? Number(input.value) : input.value;
+    refreshBackgroundControls();
     if (id === "start") {
       state.overrides.fill("");
       refreshDates();
@@ -815,8 +926,9 @@ themes.forEach(([name, background, pattern, accent]) => {
   button.setAttribute("aria-label", `${name} 색상 적용`);
   button.style.background = `linear-gradient(135deg,${background} 49%,${accent} 52%)`;
   button.addEventListener("click", () => {
-    Object.assign(state,{background,pattern,accent});
-    ["background","pattern","accent"].forEach((id) => { $(id).value = state[id]; });
+    Object.assign(state,{background,pattern,accent,background2:pattern,background3:"#ffffff",titleColor:pattern});
+    ["background","pattern","accent","background2","background3","titleColor"].forEach((id) => { $(id).value = state[id]; });
+    refreshBackgroundControls();
     commit();
   });
   $("presets").append(button);
@@ -941,6 +1053,7 @@ if (editor.readOnly) {
   $("export-options").hidden = true;
   $("save-status").textContent = editor.savedAt ? "관리자 열람 · 최근 저장 " + editor.savedAt : "관리자 열람 · 저장된 일정 없음";
 }
+refreshBackgroundControls();
 refreshDates();
 loadPhoto();
 render();
