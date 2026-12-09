@@ -55,6 +55,23 @@ canvas {max-height: min(76vh,960px); max-width:100%; object-fit:contain; width:a
 .layout-details summary {font-size:14px;font-weight:750;cursor:pointer;margin-bottom:8px}
 .layout-details .fields {gap:9px}
 .layout-note {margin:7px 0 0}
+.template-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.template-choice {display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;border:1px solid var(--line);background:#fffdfa;border-radius:9px;padding:7px;text-align:left;color:var(--ink)}
+.template-choice:hover {border-color:#bbae9d;background:#f8f3eb}
+.template-choice[aria-pressed="true"] {border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);background:#fdf1e9}
+.template-choice svg {display:block;width:100%;height:72px;background:#f0ede7;border-radius:5px}
+.template-choice strong {font-size:13px;line-height:1.3}
+.template-choice small {font-size:11px;color:var(--dim);line-height:1.3}
+.template-status {margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.template-status .text-btn {flex-shrink:0}
+#advanced-layout > summary {display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;font-weight:750}
+#advanced-layout > summary::-webkit-details-marker {display:none}
+#advanced-layout > summary::after {content:"▾";color:var(--brand);font-size:18px}
+#advanced-layout[open] > summary::after {content:"▴"}
+#advanced-layout .advanced-body {margin-top:14px}
+#advanced-layout .range-head {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#advanced-layout output {color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+
 
 .stage footer {padding:11px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px}
 #resolution {min-height:32px; width:auto; max-width:100%; background:#fffdfa}
@@ -148,6 +165,20 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 <header><div class="top"><div class="identity"><span class="mark" aria-hidden="true">▦</span><h1>방송 스케줄 편집기</h1></div><div class="tools"><a id="admin-back" href="./" hidden>관리 화면</a><button id="download" class="btn primary" type="button">PNG 저장</button><button id="workspace-logout" class="btn" type="button">로그아웃</button></div></div></header>
 <main>
   <div class="editors">
+    <section class="panel" aria-labelledby="template-heading">
+      <div class="panel-heading"><h2 id="template-heading">레이아웃 템플릿</h2></div>
+      <p class="subtle">원하는 배치를 선택하세요. 일정 내용, 이미지, 배경과 색상은 유지되고 화면 배치만 바뀝니다.</p>
+      <div id="layout-templates" class="template-grid" role="group" aria-label="레이아웃 템플릿 선택"></div>
+      <div class="template-status"><p id="template-current" class="subtle" role="status"></p><button id="undo-template" class="text-btn" type="button" hidden>템플릿 적용 취소</button></div>
+    </section>
+    <details class="panel" id="advanced-layout">
+      <summary><span>화면 구성·배치 <span class="subtle">(세부 설정)</span></span></summary>
+      <div class="advanced-body">
+        <div class="row-head"><p class="subtle">필요한 항목만 직접 조정하세요.</p><button class="text-btn" id="reset-layout" type="button">배치 초기화</button></div>
+        <div id="layout-controls" class="fields"></div>
+        <p class="subtle layout-note">배치 및 글자 위치를 조절하면 7일 전체에 적용됩니다. 서로 겹치지 않도록 미리보기를 확인하세요.</p>
+      </div>
+    </details>
     <section class="panel" aria-labelledby="schedule-heading">
       <div class="panel-heading"><h2 id="schedule-heading">주간 일정</h2><button class="text-btn" id="clear-events" type="button">일정 내용 비우기</button></div>
       <div class="fields">
@@ -156,11 +187,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
         <div id="week" class="week"></div>
       </div>
     </section>
-    <section class="panel" aria-labelledby="layout-heading">
-      <div class="panel-heading"><h2 id="layout-heading">화면 구성·배치</h2><button class="text-btn" id="reset-layout" type="button">배치 초기화</button></div>
-      <div id="layout-controls" class="fields"></div>
-      <p class="subtle layout-note">배치 및 글자 위치를 조절하면 7일 전체에 적용됩니다. 서로 겹치지 않도록 미리보기를 확인하세요.</p>
-    </section>
+
     <section class="panel" aria-labelledby="image-heading">
       <div class="panel-heading"><h2 id="image-heading">캐릭터 이미지</h2><span class="subtle" id="photo-status"></span></div>
       <label class="upload">이미지 선택 <input id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,image/svg+xml" aria-label="캐릭터 또는 사진 파일 선택"></label>
@@ -622,6 +649,80 @@ const numeric = ["zoom", "offsetX", "offsetY", "resolution", "backgroundColorCou
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const dimensions={landscape:[1280,720,"16:9"],portrait:[720,1280,"9:16"],square:[1080,1080,"1:1"],feed:[1080,1350,"4:5"]};
 const rect=(x,y,w,h)=>({x,y,w,h});
+const layoutTemplates = [
+  {id:"classic",name:"기본 가로형",desc:"16:9 · 이미지 왼쪽",settings:{}},
+  {id:"mirror",name:"반전 가로형",desc:"16:9 · 이미지 오른쪽",settings:{photoSide:"right",rowLayout:"reverse"}},
+  {id:"portrait",name:"세로형",desc:"9:16 · 이미지 위쪽",settings:{aspect:"portrait",photoArea:38,eventWrap:"wrap"}},
+  {id:"portrait-bottom",name:"세로형 · 이미지 하단",desc:"9:16 · 2단 일정",settings:{aspect:"portrait",photoSide:"bottom",photoArea:35,rowLayout:"stack",cardRound:45,eventWrap:"wrap",showDivider:"no"}},
+  {id:"square",name:"정사각형",desc:"1:1 · 이미지 왼쪽",settings:{aspect:"square",photoSide:"left",photoArea:35,cardRound:70,eventWrap:"wrap"}},
+  {id:"feed",name:"SNS 피드형",desc:"4:5 · 이미지 위쪽",settings:{aspect:"feed",photoArea:35,rowLayout:"stack",cardRound:50,eventWrap:"wrap",showDivider:"no"}},
+  {id:"wide-list",name:"일정 중심 가로형",desc:"16:9 · 이미지 영역 없음",settings:{photoSide:"none",scheduleWidth:90,cardRound:35,dayFormat:"ko",eventAlign:"left"}},
+  {id:"portrait-list",name:"일정 중심 세로형",desc:"9:16 · 이미지 영역 없음",settings:{aspect:"portrait",photoSide:"none",rowLayout:"stack",cardRound:40,eventWrap:"wrap",showDivider:"no",dayFormat:"ko"}}
+];
+// Match the actual saved fields, not a separate template ID. Old layouts are never overwritten on load.
+const templateKeys=Object.keys(layoutDefaults).filter(key=>!['heading','dragTarget'].includes(key));
+function templateValues(template){return Object.fromEntries(templateKeys.map(key=>[key,template.settings[key]??layoutDefaults[key]]));}
+function templateMatches(template){
+  const values=templateValues(template);
+  const effectiveSide=(side,aspect)=>side==='auto'?(aspect==='landscape'?'left':'top'):side;
+  return templateKeys.every(key=>key==='photoSide'?effectiveSide(state[key],state.aspect)===effectiveSide(values[key],values.aspect):state[key]===values[key]);
+}
+let undoTemplate=null;
+const templateButtons=new Map();
+function templateThumbnail(template){
+  const v=templateValues(template), [w,h]=dimensions[v.aspect], scale=Math.min(126/w,64/h), W=w*scale,H=h*scale;
+  const x=(136-W)/2,y=(72-H)/2;
+  const side=v.photoSide==='auto'?(v.aspect==='landscape'?'left':'top'):v.photoSide;
+  const frac=v.photoArea===42?540/1280:v.photoArea/100;
+  let px=0,py=0,pw=0,ph=0,sx=0,sy=0,sw=W,sh=H;
+  if(side==='left'||side==='right'){pw=W*frac;ph=H;px=side==='left'?0:W-pw;sx=side==='left'?pw:0;sw=W-pw;}
+  if(side==='top'||side==='bottom'){pw=W;ph=H*frac;py=side==='top'?0:H-ph;sy=side==='top'?ph:0;sh=H-ph;}
+  const r=(x,y,w,h,fill,rx=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"/>`;
+  let art=r(0,0,W,H,'#dfd6ec',2);
+  if(side!=='none'){
+    art+=r(px,py,pw,ph,'#c4b2dd',1);
+    const cx=px+pw/2,cy=py+ph/2,rr=Math.min(pw,ph)*.14;
+    art+=`<circle cx="${cx}" cy="${cy-rr*.65}" r="${rr}" fill="#8d77ad"/>`+r(cx-rr*1.5,cy+rr*.6,rr*3,rr*1.65,'#8d77ad',rr*.7);
+  }
+  art+=r(sx+sw*.20,sy+sh*.07,sw*.60,sh*.055,'#786497',1)+r(sx+sw*.27,sy+sh*.15,sw*.46,sh*.035,'#a68fc5',1);
+  const rw=sw*.889*v.scheduleWidth/100,rx=sx+(sw-rw)/2, total=sh*538/720*v.scheduleHeight/100, gap=v.cardGap/100, rh=total/(7+6*gap/(1-gap));
+  for(let i=0;i<7;i++){
+    const yy=sy+sh*152/720+i*rh/(1-gap),rad=rh/2*v.cardRound/100;
+    art+=r(rx,yy,rw,rh,'#fffdfa',rad);
+    if(v.rowLayout==='stack'){
+      art+=r(rx+rw*.025,yy+rh*.02,rw*.27,rh*.46,'#8d77ad',rad*.45)+r(rx+rw*.40,yy+rh*.19,rw*.37,rh*.10,'#b2a6bf',.2)+r(rx+rw*.20,yy+rh*.69,rw*.60,rh*.12,'#b2a6bf',.2);
+    }else{
+      const rev=v.rowLayout==='reverse';art+=r(rx+(rev?.859:0)*rw,yy,rw*.141,rh,'#8d77ad',rad)+r(rx+(rev?.68:.17)*rw,yy+rh*.44,rw*.13,rh*.13,'#b2a6bf',.2)+r(rx+(rev?.08:.40)*rw,yy+rh*.42,rw*.45,rh*.17,'#b2a6bf',.2);
+    }
+  }
+  return `<svg viewBox="0 0 136 72" aria-hidden="true" focusable="false"><g transform="translate(${x} ${y})">${art}</g></svg>`;
+}
+function syncTemplateSelection(){
+  const active=layoutTemplates.find(templateMatches);
+  for(const [id,button] of templateButtons)button.setAttribute('aria-pressed',String(id===active?.id));
+  $('template-current').textContent=active?`현재 배치: ${active.name}`:'현재 배치: 사용자 지정';
+  $('undo-template').hidden=!undoTemplate;
+}
+function buildTemplates(){
+  for(const template of layoutTemplates){
+    const button=document.createElement('button');button.type='button';button.className='template-choice';button.dataset.template=template.id;
+    button.innerHTML=templateThumbnail(template);
+    const title=document.createElement('strong');title.textContent=template.name;const desc=document.createElement('small');desc.textContent=template.desc;
+    button.append(title,desc);button.setAttribute('aria-pressed','false');
+    button.addEventListener('click',()=>{
+      if(editor.readOnly||templateMatches(template))return;
+      undoTemplate=Object.fromEntries(templateKeys.map(key=>[key,state[key]]));
+      Object.assign(state,templateValues(template));syncLayoutInputs();commit();notice(`${template.name} 템플릿을 적용했습니다.`);
+    });
+    templateButtons.set(template.id,button);$('layout-templates').append(button);
+  }
+  $('undo-template').addEventListener('click',()=>{
+    if(editor.readOnly||!undoTemplate)return;
+    Object.assign(state,undoTemplate);undoTemplate=null;syncLayoutInputs();commit();notice('템플릿 적용 전 배치로 되돌렸습니다.');
+  });
+  syncTemplateSelection();
+}
+
 function regions() {
   const side=state.photoSide==="auto"?(state.aspect==="landscape"?"left":"top"):state.photoSide;
   const fraction=state.photoArea===42?540/1280:state.photoArea/100;
@@ -669,9 +770,10 @@ function buildLayoutControls(){
     details.append(fields);$("layout-controls").append(details);
   }
   syncLayoutInputs();
-  $("reset-layout").addEventListener("click",()=>{if(!confirm("화면 비율과 배치 설정만 기본값으로 되돌릴까요?"))return;Object.assign(state,layoutDefaults);syncLayoutInputs();commit();});
+  $("reset-layout").addEventListener("click",()=>{if(!confirm("화면 비율과 배치 설정만 기본값으로 되돌릴까요?"))return;undoTemplate=null;Object.assign(state,layoutDefaults);syncLayoutInputs();commit();});
 }
 buildLayoutControls();
+buildTemplates();
 function refreshBackgroundControls() {
   const multi = state.backgroundMode !== "solid";
   $("color-count-field").hidden = !multi;
@@ -1014,6 +1116,7 @@ function loadPhoto() {
 
 function render() {
   syncCanvas();
+  syncTemplateSelection();
   paint(context);
   const schedule = state.events.map((event, index) => `${dateLabel(dateFor(index))} ${event || "일정 없음"}`).join(", ");
   canvas.setAttribute("aria-label", `${state.subtitle.trim() || weekTitle()}. ${schedule}`);
