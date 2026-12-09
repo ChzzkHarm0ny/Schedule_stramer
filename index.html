@@ -46,9 +46,16 @@ input::placeholder {color:#777165}
 .stage {position:sticky; top:88px; min-width:0; border:1px solid var(--line); border-radius:15px; background:#fffdfa; overflow:hidden}
 .stage .panel-heading {padding:15px 17px; margin:0; min-height:59px}
 .stage-frame {padding:clamp(10px,2vw,27px); background:#e9e6de}
-canvas {display:block; width:100%; height:auto; aspect-ratio:16 / 9; background:#ffce50; box-shadow:0 5px 17px #3522172b; touch-action:pan-y}
+canvas {display:block; width:100%; height:auto; aspect-ratio:auto; background:#ffce50; box-shadow:0 5px 17px #3522172b; touch-action:pan-y}
 canvas.draggable {cursor:grab; touch-action:none}
 canvas.dragging {cursor:grabbing}
+.stage-frame {display:flex; justify-content:center; align-items:center}
+canvas {max-height: min(76vh,960px); max-width:100%; object-fit:contain; width:auto; height:auto}
+.layout-details {border-top:1px solid var(--line); padding-top:9px; margin-top:9px}
+.layout-details summary {font-size:14px;font-weight:750;cursor:pointer;margin-bottom:8px}
+.layout-details .fields {gap:9px}
+.layout-note {margin:7px 0 0}
+
 .stage footer {padding:11px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px}
 #resolution {min-height:32px; width:auto; max-width:100%; background:#fffdfa}
 .background-fields {display:grid; gap:10px; margin-top:12px}
@@ -149,14 +156,19 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
         <div id="week" class="week"></div>
       </div>
     </section>
+    <section class="panel" aria-labelledby="layout-heading">
+      <div class="panel-heading"><h2 id="layout-heading">화면 구성·배치</h2><button class="text-btn" id="reset-layout" type="button">배치 초기화</button></div>
+      <div id="layout-controls" class="fields"></div>
+      <p class="subtle layout-note">배치 및 글자 위치를 조절하면 7일 전체에 적용됩니다. 서로 겹치지 않도록 미리보기를 확인하세요.</p>
+    </section>
     <section class="panel" aria-labelledby="image-heading">
-      <div class="panel-heading"><h2 id="image-heading">왼쪽 이미지</h2><span class="subtle" id="photo-status"></span></div>
+      <div class="panel-heading"><h2 id="image-heading">캐릭터 이미지</h2><span class="subtle" id="photo-status"></span></div>
       <label class="upload">이미지 선택 <input id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,image/svg+xml" aria-label="캐릭터 또는 사진 파일 선택"></label>
       <div class="photo-actions"><button class="text-btn" id="remove-photo" type="button">이미지 숨기기</button><button class="text-btn" id="center-photo" type="button">위치·크기 초기화</button></div>
       <div class="photo-controls">
         <label>크기<input id="zoom" type="range" min="35" max="300" step="1"></label>
-        <label>좌우<input id="offsetX" type="range" min="-320" max="320" step="1"></label>
-        <label>상하<input id="offsetY" type="range" min="-400" max="400" step="1"></label>
+        <label>좌우<input id="offsetX" type="range" min="-1280" max="1280" step="1"></label>
+        <label>상하<input id="offsetY" type="range" min="-1280" max="1280" step="1"></label>
       </div>
     </section>
     <section class="panel" aria-labelledby="color-heading">
@@ -174,7 +186,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
         <div class="group-label">패턴 설정</div>
         <label class="field">패턴 종류<select id="patternMode"><option value="plain">패턴 없음</option><option value="diamond">마름모 (기존)</option><option value="dots">도트</option><option value="stripes">사선</option><option value="horizontal">가로 줄무늬</option><option value="vertical">세로 줄무늬</option><option value="checker">체커보드</option><option value="grid">격자</option><option value="gingham">깅엄 체크</option><option value="hearts">하트</option><option value="stars">별</option><option value="waves">물결</option><option value="hexagon">육각형</option></select></label>
         <div id="pattern-controls" class="fields">
-          <div class="pair"><label class="swatch">패턴 색상<input type="color" id="pattern"></label><label class="field">적용 범위<select id="patternArea"><option value="left">왼쪽 이미지 영역</option><option value="full">전체 배경</option><option value="right">오른쪽 일정 영역</option></select></label></div>
+          <div class="pair"><label class="swatch">패턴 색상<input type="color" id="pattern"></label><label class="field">적용 범위<select id="patternArea"><option value="left">이미지 영역</option><option value="full">전체 배경</option><option value="right">일정 영역</option></select></label></div>
           <label class="field"><span class="range-head">패턴 크기<output id="patternScale-value"></output></span><input type="range" id="patternScale" min="25" max="200" step="5"></label>
           <label class="field"><span class="range-head">패턴 불투명도<output id="patternOpacity-value"></output></span><input type="range" id="patternOpacity" min="0" max="100" step="1"></label>
         </div>
@@ -189,7 +201,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
     </section>
   </div>
   <section class="stage" aria-labelledby="preview-heading">
-    <div class="panel-heading"><h2 id="preview-heading">미리보기</h2><span class="subtle">16:9</span></div>
+    <div class="panel-heading"><h2 id="preview-heading">미리보기</h2><span class="subtle" id="aspect-label">16:9</span></div>
     <div class="stage-frame"><canvas id="art" width="1280" height="720" role="img" aria-label="주간 방송 스케줄 미리보기"></canvas></div>
     <footer><p class="subtle" id="save-status">편집 내용은 서버에 자동 저장됩니다.</p><button class="text-btn" type="button" id="retry-save" hidden>다시 저장</button><label id="export-options"><span class="sr">PNG 해상도</span><select id="resolution"><option value="1">1280 × 720</option><option value="2">2560 × 1440</option></select></label></footer>
   </section>
@@ -257,6 +269,45 @@ function saveMessage(error, output = $("portal-message")) {
 }
 
 const patternModes = ["plain","diamond","dots","stripes","horizontal","vertical","checker","grid","gingham","hearts","stars","waves","hexagon"];
+const layoutGroups = [
+  {name:"기본 화면", open:true, fields:[
+    ["aspect","화면 비율","select","landscape",[["landscape","가로형 · 16:9"],["portrait","세로형 · 9:16"],["square","정사각형 · 1:1"],["feed","세로 피드 · 4:5"]]],
+    ["photoSide","이미지 영역 위치","select","auto",[["auto","자동 (비율에 맞춰 배치)"],["left","왼쪽"],["right","오른쪽"],["top","위쪽"],["bottom","아래쪽"],["none","이미지 영역 없이 전체 일정"]]],
+    ["photoArea","이미지 영역 비율","range",42,20,70,1,"%"],
+    ["photoClip","이미지 표시 범위","select","clip",[["clip","이미지 영역 안에서만"],["free","전체 화면에 자유 배치"]]],
+    ["dragTarget","미리보기 드래그 대상","select","photo",[["photo","이미지"],["schedule","일정 카드 전체"],["title","제목 전체"],["none","이동 잠금"]]],
+  ]},
+  {name:"일정 카드 배치", open:true, fields:[
+    ["rowLayout","날짜·내용 구성","select","normal",[["normal","요일 → 날짜 → 내용"],["reverse","내용 → 날짜 → 요일"],["stack","윗줄 날짜·요일 / 아랫줄 내용"]]],
+    ["scheduleX","일정 전체 좌우","range",0,-45,45,1,"%"], ["scheduleY","일정 전체 상하","range",0,-45,45,1,"%"],
+    ["scheduleWidth","일정 전체 너비","range",100,45,150,1,"%"], ["scheduleHeight","일정 전체 높이","range",100,45,150,1,"%"],
+    ["cardGap","카드 사이 간격","range",19,0,55,1,"%"], ["cardRound","카드 모서리 둥글기","range",100,0,100,5,"%"],
+    ["showDivider","날짜·내용 구분선","select","yes",[["yes","표시"],["no","숨기기"]]],
+  ]},
+  {name:"날짜·요일·내용 세부 위치", open:false, fields:[
+    ["dayX","요일 좌우","range",0,-75,75,1,"%"],["dayY","요일 상하","range",0,-50,50,1,"%"],["daySize","요일 글자 크기","range",100,50,180,5,"%"],
+    ["dayFormat","요일 표시","select","en",[["en","영문 MON"],["ko","한글 월"],["none","숨기기"]]],
+    ["dateX","날짜 좌우","range",0,-75,75,1,"%"],["dateY","날짜 상하","range",0,-50,50,1,"%"],["dateSize","날짜 글자 크기","range",100,50,180,5,"%"],
+    ["dateFormat","날짜 표시","select","full",[["full","12.09.(수)"],["short","12.09."],["slash","12/09"],["day","09일"],["none","숨기기"]]],
+    ["eventX","내용 좌우","range",0,-75,75,1,"%"],["eventY","내용 상하","range",0,-50,50,1,"%"],["eventSize","내용 글자 크기","range",100,50,180,5,"%"],
+    ["eventAlign","내용 정렬","select","center",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]],
+    ["eventWrap","긴 내용 표시","select","single",[["single","한 줄 (자동 축소)"],["wrap","최대 두 줄 (자동 축소)"]]],
+  ]},
+  {name:"제목 설정", open:false, fields:[
+    ["heading","메인 제목","text","SCHEDULE",50],
+    ["titleX","제목 좌우","range",0,-45,45,1,"%"],["titleY","제목 상하","range",0,-45,45,1,"%"],["titleSize","메인 제목 크기","range",100,40,180,5,"%"],
+    ["subtitleSize","주간 제목 크기","range",100,40,180,5,"%"],
+    ["titleVisible","제목 표시","select","both",[["both","메인·주간 제목"],["main","메인 제목만"],["sub","주간 제목만"],["none","모두 숨기기"]]],
+  ]}
+];
+const layoutFields = layoutGroups.flatMap(group=>group.fields);
+const layoutDefaults = Object.fromEntries(layoutFields.map(([key,label,type,initial])=>[key,initial]));
+function layoutOf(value) {
+  return Object.fromEntries(layoutFields.map(([key,label,type,initial,a,b])=>{
+    const v=value[key];
+    return [key,type==="select" ? (a.some(([id])=>id===v)?v:initial) : type==="text" ? (typeof v==="string"&&v.length<=a?v:initial) : (Number.isInteger(v)&&v>=a&&v<=b?v:initial)];
+  }));
+}
 function settingsOf(raw) {
   if (typeof raw !== "string") return null;
   try {
@@ -272,7 +323,7 @@ function settingsOf(raw) {
     if (!Array.isArray(overrides) || overrides.length !== 7 || overrides.some((d) => d !== "" && !date(d))) return null;
     if (![background,pattern,accent].every((v) => typeof v === "string" && /^#[a-f0-9]{6}$/i.test(v))) return null;
     if (!patternModes.includes(patternMode) || ![1,2].includes(resolution)) return null;
-    if (![[zoom,35,300],[offsetX,-320,320],[offsetY,-400,400]].every(([v,min,max]) => Number.isInteger(v) && v >= min && v <= max)) return null;
+    if (![[zoom,35,300],[offsetX,-1280,1280],[offsetY,-1280,1280]].every(([v,min,max]) => Number.isInteger(v) && v >= min && v <= max)) return null;
     // Old saved schedules did not include these fields. Fall back individually.
     const color = (v, fallback) => typeof v === "string" && /^#[a-f0-9]{6}$/i.test(v) ? v : fallback;
     const choice = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
@@ -284,7 +335,7 @@ function settingsOf(raw) {
       backgroundAngle:integer(value.backgroundAngle,0,359,0), backgroundSplit:integer(value.backgroundSplit,10,90,42),
       patternArea:choice(value.patternArea,["left","full","right"],"left"),
       patternScale:integer(value.patternScale,25,200,100), patternOpacity:integer(value.patternOpacity,0,100,100),
-      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa")};
+      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa"), ...layoutOf(value)};
   } catch {return null;}
 }
 
@@ -529,7 +580,7 @@ const editor = await openPortal();
 if (editor) openEditor(editor);
 
 function openEditor(editor) {
-const WIDTH = 1280, HEIGHT = 720, PHOTO_WIDTH = 540;
+let WIDTH = 1280, HEIGHT = 720;
 const font = 'system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 const daysKo = ["일", "월", "화", "수", "목", "금", "토"];
 const daysEn = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -546,7 +597,7 @@ const defaults = {
   background:themes[0][1], pattern:themes[0][2], accent:themes[0][3], patternMode:"diamond",
   backgroundMode:"solid", backgroundColorCount:2, background2:themes[0][2], background3:"#ffffff",
   backgroundAngle:0, backgroundSplit:42, patternArea:"left", patternScale:100, patternOpacity:100,
-  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1
+  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1, ...layoutDefaults
 };
 const $ = (id) => document.getElementById(id);
 const state = Object.assign(structuredClone(defaults), editor.settings);
@@ -568,6 +619,59 @@ let photoJob = 0;
 let noticeTimer;
 const inputs = ["start", "subtitle", "zoom", "offsetX", "offsetY", "background", "pattern", "accent", "patternMode", "resolution", "backgroundMode", "backgroundColorCount", "background2", "background3", "backgroundAngle", "backgroundSplit", "patternArea", "patternScale", "patternOpacity", "titleColor", "cardColor"];
 const numeric = ["zoom", "offsetX", "offsetY", "resolution", "backgroundColorCount", "backgroundAngle", "backgroundSplit", "patternScale", "patternOpacity"];
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const dimensions={landscape:[1280,720,"16:9"],portrait:[720,1280,"9:16"],square:[1080,1080,"1:1"],feed:[1080,1350,"4:5"]};
+const rect=(x,y,w,h)=>({x,y,w,h});
+function regions() {
+  const side=state.photoSide==="auto"?(state.aspect==="landscape"?"left":"top"):state.photoSide;
+  const fraction=state.photoArea===42?540/1280:state.photoArea/100;
+  if(side==="none") return {photo:rect(0,0,WIDTH,HEIGHT),schedule:rect(0,0,WIDTH,HEIGHT),hasPhoto:false};
+  if(side==="left"||side==="right"){
+    const w=Math.round(WIDTH*fraction), left=side==="left";
+    return {photo:rect(left?0:WIDTH-w,0,w,HEIGHT),schedule:rect(left?w:0,0,WIDTH-w,HEIGHT),hasPhoto:true};
+  }
+  const h=Math.round(HEIGHT*fraction), top=side==="top";
+  return {photo:rect(0,top?0:HEIGHT-h,WIDTH,h),schedule:rect(0,top?h:0,WIDTH,HEIGHT-h),hasPhoto:true};
+}
+function syncCanvas() {
+  const [w,h,ratio]=dimensions[state.aspect];
+  WIDTH=w;HEIGHT=h;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  canvas.style.aspectRatio=`${w} / ${h}`;
+  // Keep the actual canvas content and pointer coordinate system identical.
+  canvas.style.width=`min(100%, calc(min(76vh, 960px) * ${w/h}))`;
+  canvas.style.height="auto";
+  $("aspect-label").textContent=ratio;
+  for(const option of $("resolution").options){const n=Number(option.value);option.textContent=`${w*n} × ${h*n}`;}
+  const hasPhoto=regions().hasPhoto;
+  $("photoArea").disabled=!hasPhoto;$("photoClip").disabled=!hasPhoto;
+  canvas.classList.toggle("draggable",!editor.readOnly && state.dragTarget!=="none" && (state.dragTarget!=="photo"||(hasPhoto&&Boolean(currentPhoto))));
+}
+function syncLayoutInputs(){
+  for(const [key,label,type] of layoutFields){$(key).value=state[key];if(type==="range")$(key+"-value").textContent=state[key]+"%";}
+}
+function buildLayoutControls(){
+  for(const group of layoutGroups){
+    const details=document.createElement("details");details.className="layout-details";details.open=group.open;
+    const summary=document.createElement("summary");summary.textContent=group.name;details.append(summary);
+    const fields=document.createElement("div");fields.className="fields";
+    for(const [key,label,type,initial,a,b,step,unit] of group.fields){
+      const field=document.createElement("label");field.className="field";
+      const head=document.createElement("span");head.className="range-head";head.textContent=label;field.append(head);
+      const control=document.createElement(type==="select"?"select":"input");control.id=key;
+      if(type==="select")for(const [value,text] of a){const option=document.createElement("option");option.value=value;option.textContent=text;control.append(option);}
+      else if(type==="range"){control.type="range";control.min=a;control.max=b;control.step=step;const out=document.createElement("output");out.id=key+"-value";head.append(out);}
+      else {control.type="text";control.maxLength=a;}
+      control.value=state[key];
+      control.addEventListener("input",()=>{state[key]=type==="range"?Number(control.value):control.value;if(type==="range")$(key+"-value").textContent=state[key]+unit;commit();});
+      field.append(control);fields.append(field);
+    }
+    details.append(fields);$("layout-controls").append(details);
+  }
+  syncLayoutInputs();
+  $("reset-layout").addEventListener("click",()=>{if(!confirm("화면 비율과 배치 설정만 기본값으로 되돌릴까요?"))return;Object.assign(state,layoutDefaults);syncLayoutInputs();commit();});
+}
+buildLayoutControls();
 function refreshBackgroundControls() {
   const multi = state.backgroundMode !== "solid";
   $("color-count-field").hidden = !multi;
@@ -760,12 +864,13 @@ function paintBackground(ctx) {
 
 function paintPattern(ctx) {
   if (state.patternMode === "plain" || state.patternOpacity === 0) return;
-  const x0 = state.patternArea === "right" ? PHOTO_WIDTH : 0;
-  const width = state.patternArea === "left" ? PHOTO_WIDTH : WIDTH-x0;
-  const scale = state.patternScale/100;
-  const w = width/scale, h = HEIGHT/scale;
-  ctx.save(); ctx.beginPath(); ctx.rect(x0,0,width,HEIGHT); ctx.clip();
-  ctx.translate(x0,0); ctx.scale(scale,scale);
+  const regionsNow=regions();
+  const area=state.patternArea==="full"?rect(0,0,WIDTH,HEIGHT):state.patternArea==="left"?regionsNow.photo:regionsNow.schedule;
+  if(state.patternArea==="left"&&!regionsNow.hasPhoto)return;
+  const scale=state.patternScale/100;
+  const w=area.w/scale,h=area.h/scale;
+  ctx.save();ctx.beginPath();ctx.rect(area.x,area.y,area.w,area.h);ctx.clip();
+  ctx.translate(area.x,area.y);ctx.scale(scale,scale);
   ctx.globalAlpha *= state.patternOpacity/100;
   ctx.fillStyle = ctx.strokeStyle = state.pattern;
   const mode = state.patternMode;
@@ -805,35 +910,83 @@ function paintPattern(ctx) {
   ctx.restore();
 }
 
-function paint(ctx) {
-  paintBackground(ctx);
-  paintPattern(ctx);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, PHOTO_WIDTH, HEIGHT);
-  ctx.clip();
-  if (currentPhoto && photo.complete && photo.naturalWidth) {
-    const scale = Math.min(508 / photo.naturalWidth, 684 / photo.naturalHeight) * state.zoom / 100;
-    const w = photo.naturalWidth * scale, h = photo.naturalHeight * scale;
-    ctx.drawImage(photo, (PHOTO_WIDTH - w) / 2 + state.offsetX, (HEIGHT - h) / 2 + state.offsetY, w, h);
+function scheduleGeometry(){
+  const {schedule:r}=regions();
+  const sx=r.w/740,sy=r.h/720;
+  const width=658*sx*state.scheduleWidth/100;
+  const total=538*sy*state.scheduleHeight/100;
+  const gap=state.cardGap/100;
+  const h=total/(7+6*gap/(1-gap));
+  return {r,sx,sy,x:r.x+370*sx-width/2+state.scheduleX/100*WIDTH,y:r.y+152*sy+state.scheduleY/100*HEIGHT,w:width,h,step:h/(1-gap)};
+}
+function titleGeometry(){
+  const {schedule:r}=regions();const sx=r.w/740,sy=r.h/720;
+  return {r,sx,sy,x:r.x+370*sx+state.titleX/100*WIDTH,y:r.y+state.titleY/100*HEIGHT};
+}
+function photoGeometry(){
+  const {photo:r,hasPhoto}=regions();
+  if(!hasPhoto||!currentPhoto||!photo.complete||!photo.naturalWidth)return null;
+  const scale=Math.min(r.w*(508/540)/photo.naturalWidth,r.h*.95/photo.naturalHeight)*state.zoom/100;
+  const w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;
+  return {x:r.x+(r.w-w)/2+state.offsetX,y:r.y+(r.h-h)/2+state.offsetY,w,h,r};
+}
+function customDate(date){
+  const [,m,d]=iso(date).split("-");
+  return state.dateFormat==="none"?"":state.dateFormat==="short"?`${m}.${d}.`:state.dateFormat==="slash"?`${m}/${d}`:state.dateFormat==="day"?`${d}일`:dateLabel(date);
+}
+function eventText(ctx,value,x,y,w,h,size,fill){
+  if(!value)return;
+  const align=state.eventAlign;
+  const lines=[value];
+  let fs=size;
+  ctx.font=`580 ${fs}px ${font}`;
+  if(state.eventWrap==="wrap"&&ctx.measureText(value).width>w){
+    const chars=Array.from(value);let best=1,score=Infinity;
+    for(let i=1;i<chars.length;i++){const a=chars.slice(0,i).join(""),b=chars.slice(i).join("");const diff=Math.max(ctx.measureText(a).width,ctx.measureText(b).width)+(chars[i-1]===" "?0:fs*.15);if(diff<score){score=diff;best=i;}}
+    if(chars.length>1)lines.splice(0,1,chars.slice(0,best).join("").trim(),chars.slice(best).join("").trim());
   }
-  ctx.restore();
-
-  boundedText(ctx, "SCHEDULE", 909, 53, 640, 64, 950, state.titleColor, "#fffdf7");
-  capsule(ctx, 637, 97, 520, 37, 19, state.titleColor);
-  boundedText(ctx, state.subtitle.trim() || weekTitle(), 897, 117, 490, 27, 720, contrast(state.titleColor));
-
-  for (let index = 0; index < 7; index++) {
-    const y = 152 + index * 79;
-    const date = dateFor(index);
-    capsule(ctx, 581, y, 658, 64, 32, state.cardColor);
-    capsule(ctx, 581, y, 93, 64, 28, state.accent);
-    boundedText(ctx, daysEn[date.getUTCDay()], 627.5, y + 34, 81, 27, 850, contrast(state.accent));
-    const cardInk = contrast(state.cardColor);
-    boundedText(ctx, dateLabel(date), 737, y + 34, 116, 27, 550, cardInk);
-    ctx.fillStyle = cardInk;
-    ctx.fillRect(801, y + 1, 7, 62);
-    boundedText(ctx, state.events[index], 1023.5, y + 34, 403, 32, 580, cardInk);
+  fs=Math.max(6,Math.min(fs,h/(lines.length*1.13),fs*w/Math.max(1,...lines.map(line=>ctx.measureText(line).width))));
+  ctx.font=`580 ${fs}px ${font}`;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=fill;
+  const anchor=align==="left"?x-w/2:align==="right"?x+w/2:x;
+  lines.forEach((line,i)=>ctx.fillText(line,anchor,y+(i-(lines.length-1)/2)*fs*1.13,w));
+}
+function paint(ctx) {
+  paintBackground(ctx);paintPattern(ctx);
+  const image=photoGeometry();
+  if(image){ctx.save();if(state.photoClip==="clip"){ctx.beginPath();ctx.rect(image.r.x,image.r.y,image.r.w,image.r.h);ctx.clip();}ctx.drawImage(photo,image.x,image.y,image.w,image.h);ctx.restore();}
+  const title=titleGeometry(),ts=Math.min(title.sx,title.sy);
+  if(state.titleVisible==="both"||state.titleVisible==="main"){
+    boundedText(ctx,state.heading,title.x-title.sx,title.y+53*title.sy,640*title.sx,64*ts*state.titleSize/100,950,state.titleColor,"#fffdf7");
+  }
+  if(state.titleVisible==="both"||state.titleVisible==="sub"){
+    const y=title.y+(state.titleVisible==="sub"?39:97)*title.sy;
+    capsule(ctx,title.x-273*title.sx,y,520*title.sx,37*title.sy,Math.min(19*ts,18.5*title.sy),state.titleColor);
+    boundedText(ctx,state.subtitle.trim()||weekTitle(),title.x-13*title.sx,y+20*title.sy,490*title.sx,27*ts*state.subtitleSize/100,720,contrast(state.titleColor));
+  }
+  const g=scheduleGeometry(),s=Math.min(g.w/658,g.h/64),stack=state.rowLayout==="stack",reverse=state.rowLayout==="reverse";
+  const ink=contrast(state.cardColor);
+  // Coordinates are relative to one card, so every day responds consistently.
+  const base=stack?{day:[.16,.25,.27],date:[.63,.25,.57],event:[.5,.75,.92]}:reverse?{day:[.929,.531,.141],date:[.763,.531,.176],event:[.327,.531,.612]}:{day:[.071,.531,.141],date:[.237,.531,.176],event:[.6725,.531,.612]};
+  function slot(name,y){const [bx,by,bw]=base[name];const w=bw*g.w;return {x:g.x+clamp(bx+state[name+"X"]/100,bw/2,1-bw/2)*g.w,y:y+clamp(by+state[name+"Y"]/100,.12,.88)*g.h,w};}
+  for(let i=0;i<7;i++){
+    const y=g.y+i*g.step,date=dateFor(i),day=slot("day",y),dt=slot("date",y),ev=slot("event",y);
+    const radius=Math.min(g.w,g.h)/2*state.cardRound/100;
+    capsule(ctx,g.x,y,g.w,g.h,radius,state.cardColor);
+    ctx.save();ctx.beginPath();ctx.roundRect(g.x,y,g.w,g.h,radius);ctx.clip();
+    if(state.dayFormat!=="none"){
+      const labelH=stack?g.h*.46:state.dayY===0?g.h:g.h*.72;
+      const labelY=stack||state.dayY!==0?day.y-labelH/2:y;
+      capsule(ctx,day.x-day.w/2,labelY,day.w,labelH,Math.min(day.w,labelH)*.4375*state.cardRound/100,state.accent);
+      boundedText(ctx,state.dayFormat==="ko"?daysKo[date.getUTCDay()]:daysEn[date.getUTCDay()],day.x,day.y,day.w*.87,Math.min(labelH*.78,27*s*state.daySize/100*(stack?.83:1)),850,contrast(state.accent));
+    }
+    if(state.dateFormat!=="none")boundedText(ctx,customDate(date),dt.x,dt.y,dt.w,Math.min(g.h*(stack?.36:.84),27*s*state.dateSize/100),550,ink);
+    if(state.showDivider==="yes"&&state.dateFormat!=="none"){
+      ctx.fillStyle=ink;
+      if(stack)ctx.fillRect(g.x+g.w*.06,y+g.h*.49,g.w*.88,Math.max(1,s*2));
+      else {const divider=reverse?dt.x-dt.w/2-g.w*.01:dt.x+dt.w/2+g.w*.009;ctx.fillRect(divider,y+g.h*.016,Math.max(1,7*g.w/658),g.h*.968);}
+    }
+    eventText(ctx,state.events[i],ev.x,ev.y,ev.w,g.h*(stack?.43:.95),32*s*state.eventSize/100,ink);
+    ctx.restore();
   }
 }
 
@@ -852,7 +1005,7 @@ function refreshDates() {
 function loadPhoto() {
   const next = state.photo;
   $("photo-status").textContent = next ? "사용자 이미지" : "이미지 없음";
-  canvas.classList.toggle("draggable", !editor.readOnly && Boolean(next));
+  // Drag target and canvas dimensions are synchronized during rendering.
   if (next === currentPhoto) return;
   currentPhoto = next;
   if (next) photo.src = next;
@@ -860,6 +1013,7 @@ function loadPhoto() {
 }
 
 function render() {
+  syncCanvas();
   paint(context);
   const schedule = state.events.map((event, index) => `${dateLabel(dateFor(index))} ${event || "일정 없음"}`).join(", ");
   canvas.setAttribute("aria-label", `${state.subtitle.trim() || weekTitle()}. ${schedule}`);
@@ -996,26 +1150,29 @@ $("upload").addEventListener("change", async (event) => {
 });
 
 let drag;
-canvas.addEventListener("pointerdown", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  if (editor.readOnly || !currentPhoto || event.button !== 0 || (event.clientX - rect.left) / rect.width * WIDTH >= PHOTO_WIDTH) return;
-  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,left:state.offsetX,top:state.offsetY,scale:WIDTH / rect.width};
-  canvas.setPointerCapture(event.pointerId);
-  canvas.classList.add("dragging");
+canvas.addEventListener("pointerdown",event=>{
+  const bounds=canvas.getBoundingClientRect(), target=state.dragTarget;
+  if(editor.readOnly||event.button!==0||target==="none")return;
+  const x=(event.clientX-bounds.left)/bounds.width*WIDTH,y=(event.clientY-bounds.top)/bounds.height*HEIGHT;
+  const inside=(r)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
+  if(target==="photo"){
+    const image=photoGeometry();if(!image||!(state.photoClip==="free"?inside(image):inside(image.r)))return;
+  }
+  if(target==="schedule"){const g=scheduleGeometry();if(!inside(rect(g.x,g.y,g.w,g.h+6*g.step)))return;}
+  if(target==="title"){const t=titleGeometry();if(!inside(rect(t.x-330*t.sx,t.y,660*t.sx,145*t.sy)))return;}
+  const keys=target==="photo"?["offsetX","offsetY"]:target==="schedule"?["scheduleX","scheduleY"]:["titleX","titleY"];
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:state[keys[0]],top:state[keys[1]],keys,target,width:bounds.width,height:bounds.height};
+  canvas.setPointerCapture(event.pointerId);canvas.classList.add("dragging");
 });
-canvas.addEventListener("pointermove", (event) => {
-  if (drag?.id !== event.pointerId) return;
-  state.offsetX = Math.max(-320, Math.min(320, Math.round(drag.left + (event.clientX - drag.x) * drag.scale)));
-  state.offsetY = Math.max(-400, Math.min(400, Math.round(drag.top + (event.clientY - drag.y) * drag.scale)));
-  $("offsetX").value = state.offsetX;
-  $("offsetY").value = state.offsetY;
+canvas.addEventListener("pointermove",event=>{
+  if(drag?.id!==event.pointerId)return;
+  const isPhoto=drag.target==="photo",limit=isPhoto?1280:45;
+  const dx=(event.clientX-drag.x)/drag.width*(isPhoto?WIDTH:100),dy=(event.clientY-drag.y)/drag.height*(isPhoto?HEIGHT:100);
+  state[drag.keys[0]]=clamp(Math.round(drag.left+dx),-limit,limit);state[drag.keys[1]]=clamp(Math.round(drag.top+dy),-limit,limit);
+  for(const key of drag.keys){$(key).value=state[key];if(!isPhoto)$(key+"-value").textContent=state[key]+"%";}
   render();
 });
-canvas.addEventListener("lostpointercapture", () => {
-  drag = null;
-  canvas.classList.remove("dragging");
-  save();
-});
+canvas.addEventListener("lostpointercapture",()=>{if(!drag)return;drag=null;canvas.classList.remove("dragging");save();});
 
 $("download").addEventListener("click", async () => {
   const button = $("download");
