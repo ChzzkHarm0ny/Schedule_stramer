@@ -126,6 +126,15 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
 #portal-wait .auth-buttons {margin-top:12px}
 #request-count {color:var(--brand);font-weight:800}
 @media(max-width:885px) {.portal {margin:14px 12px}}
+.font-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px;align-items:end}
+.font-panel .fields {margin-top:10px}
+.font-panel details {margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.font-panel summary {cursor:pointer;font-size:14px;font-weight:700}
+.font-panel .font-actions {display:flex;gap:8px;align-items:end}
+.font-panel .font-actions .field {flex:1}
+.font-panel .font-actions .btn {flex-shrink:0}
+#font-load-status {padding:0 16px 8px;display:flex;align-items:center;gap:8px}
+#font-load-status p {flex:1}
 </style>
 </head>
 <body>
@@ -198,6 +207,12 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
         <label>상하<input id="offsetY" type="range" min="-1280" max="1280" step="1"></label>
       </div>
     </section>
+    <section class="panel font-panel" aria-labelledby="font-heading">
+      <div class="panel-heading"><h2 id="font-heading">폰트 설정</h2><button class="text-btn" id="reset-fonts" type="button">폰트 초기화</button></div>
+      <div class="font-actions"><label class="field">전체 폰트<select id="all-fonts" aria-label="전체 폰트"></select></label><button id="apply-all-fonts" class="btn" type="button">전체 적용</button></div>
+      <p class="subtle" style="margin-top:8px">글꼴을 선택하면 전체 일정에 적용됩니다. 기존 글자 크기와 배치는 유지됩니다.</p>
+      <details id="font-details"><summary>항목별 폰트 · 굵기 설정</summary><div id="font-fields" class="fields"></div></details>
+    </section>
     <section class="panel" aria-labelledby="color-heading">
       <div class="panel-heading"><h2 id="color-heading">배경과 색상</h2></div>
       <div class="background-fields">
@@ -231,6 +246,7 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
     <div class="panel-heading"><h2 id="preview-heading">미리보기</h2><span class="subtle" id="aspect-label">16:9</span></div>
     <div class="stage-frame"><canvas id="art" width="1280" height="720" role="img" aria-label="주간 방송 스케줄 미리보기"></canvas></div>
     <footer><p class="subtle" id="save-status">편집 내용은 서버에 자동 저장됩니다.</p><button class="text-btn" type="button" id="retry-save" hidden>다시 저장</button><label id="export-options"><span class="sr">PNG 해상도</span><select id="resolution"><option value="1">1280 × 720</option><option value="2">2560 × 1440</option></select></label></footer>
+    <div id="font-load-status" hidden><p id="font-status-text" class="subtle" role="status" aria-live="polite"></p><button id="retry-fonts" class="text-btn" type="button" hidden>다시 불러오기</button></div>
   </section>
 </main>
 <p id="notice" role="status" aria-live="polite"></p>
@@ -295,6 +311,29 @@ function saveMessage(error, output = $("portal-message")) {
   output.textContent = code ? `${message} (${code})` : message;
 }
 
+// Fonts are stored independently of layout presets and validated on read.
+const fontCatalog = {
+  system:{label:"기본 시스템 글꼴",family:null},
+  notoSans:{label:"본고딕 (Noto Sans KR)",family:"Noto Sans KR",weights:":wght@100..900"},
+  notoSerif:{label:"본명조 (Noto Serif KR)",family:"Noto Serif KR",weights:":wght@200..900",serif:true},
+  nanumGothic:{label:"나눔고딕",family:"Nanum Gothic",weights:":wght@400;700;800"},
+  jua:{label:"배민 주아체",family:"Jua",weights:""},
+  doHyeon:{label:"배민 도현체",family:"Do Hyeon",weights:""},
+  blackHan:{label:"검은고딕 (Black Han Sans)",family:"Black Han Sans",weights:""},
+  gowunDodum:{label:"고운돋움",family:"Gowun Dodum",weights:""},
+  gowunBatang:{label:"고운바탕",family:"Gowun Batang",weights:":wght@400;700",serif:true},
+  gaegu:{label:"개구",family:"Gaegu",weights:":wght@300;400;700"},
+  nanumPen:{label:"나눔손글씨 펜",family:"Nanum Pen Script",weights:""},
+  cute:{label:"귀여운 글꼴 (Cute Font)",family:"Cute Font",weights:""}
+};
+const fontRoles = [["title","메인 제목",950],["subtitle","주간 제목",720],["day","요일",850],["date","날짜",550],["event","방송 내용",580]];
+const fontDefaults=Object.fromEntries(fontRoles.flatMap(([role])=>[[role+"Font","system"],[role+"Weight",0]]));
+function fontsOf(value){
+  return Object.fromEntries(fontRoles.flatMap(([role])=>{
+    const f=value[role+"Font"],w=value[role+"Weight"];
+    return [[role+"Font",typeof f==="string"&&Object.hasOwn(fontCatalog,f)?f:"system"],[role+"Weight",[0,400,700,900].includes(w)?w:0]];
+  }));
+}
 const patternModes = ["plain","diamond","dots","stripes","horizontal","vertical","checker","grid","gingham","hearts","stars","waves","hexagon"];
 const layoutGroups = [
   {name:"기본 화면", open:true, fields:[
@@ -362,7 +401,7 @@ function settingsOf(raw) {
       backgroundAngle:integer(value.backgroundAngle,0,359,0), backgroundSplit:integer(value.backgroundSplit,10,90,42),
       patternArea:choice(value.patternArea,["left","full","right"],"left"),
       patternScale:integer(value.patternScale,25,200,100), patternOpacity:integer(value.patternOpacity,0,100,100),
-      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa"), ...layoutOf(value)};
+      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa"), ...layoutOf(value), ...fontsOf(value)};
   } catch {return null;}
 }
 
@@ -624,7 +663,7 @@ const defaults = {
   background:themes[0][1], pattern:themes[0][2], accent:themes[0][3], patternMode:"diamond",
   backgroundMode:"solid", backgroundColorCount:2, background2:themes[0][2], background3:"#ffffff",
   backgroundAngle:0, backgroundSplit:42, patternArea:"left", patternScale:100, patternOpacity:100,
-  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1, ...layoutDefaults
+  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1, ...layoutDefaults, ...fontDefaults
 };
 const $ = (id) => document.getElementById(id);
 const state = Object.assign(structuredClone(defaults), editor.settings);
@@ -899,11 +938,11 @@ function capsule(ctx, x, y, w, h, rad, fill) {
   ctx.fill();
 }
 
-function boundedText(ctx, value, x, y, width, size, weight, fill, stroke) {
-  ctx.font = `${weight} ${size}px ${font}`;
+function boundedText(ctx, value, x, y, width, size, weight, fill, stroke, role="title") {
+  ctx.font = fontSpec(role,size);
   const measured = ctx.measureText(value).width;
   if (measured > width) {
-    ctx.font = `${weight} ${Math.max(14, size * width / measured)}px ${font}`;
+    ctx.font = fontSpec(role,Math.max(14, size * width / measured));
   }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1041,14 +1080,14 @@ function eventText(ctx,value,x,y,w,h,size,fill){
   const align=state.eventAlign;
   const lines=[value];
   let fs=size;
-  ctx.font=`580 ${fs}px ${font}`;
+  ctx.font=fontSpec("event",fs);
   if(state.eventWrap==="wrap"&&ctx.measureText(value).width>w){
     const chars=Array.from(value);let best=1,score=Infinity;
     for(let i=1;i<chars.length;i++){const a=chars.slice(0,i).join(""),b=chars.slice(i).join("");const diff=Math.max(ctx.measureText(a).width,ctx.measureText(b).width)+(chars[i-1]===" "?0:fs*.15);if(diff<score){score=diff;best=i;}}
     if(chars.length>1)lines.splice(0,1,chars.slice(0,best).join("").trim(),chars.slice(best).join("").trim());
   }
   fs=Math.max(6,Math.min(fs,h/(lines.length*1.13),fs*w/Math.max(1,...lines.map(line=>ctx.measureText(line).width))));
-  ctx.font=`580 ${fs}px ${font}`;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=fill;
+  ctx.font=fontSpec("event",fs);ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=fill;
   const anchor=align==="left"?x-w/2:align==="right"?x+w/2:x;
   lines.forEach((line,i)=>ctx.fillText(line,anchor,y+(i-(lines.length-1)/2)*fs*1.13,w));
 }
@@ -1063,7 +1102,7 @@ function paint(ctx) {
   if(state.titleVisible==="both"||state.titleVisible==="sub"){
     const y=title.y+(state.titleVisible==="sub"?39:97)*title.sy;
     capsule(ctx,title.x-273*title.sx,y,520*title.sx,37*title.sy,Math.min(19*ts,18.5*title.sy),state.titleColor);
-    boundedText(ctx,state.subtitle.trim()||weekTitle(),title.x-13*title.sx,y+20*title.sy,490*title.sx,27*ts*state.subtitleSize/100,720,contrast(state.titleColor));
+    boundedText(ctx,state.subtitle.trim()||weekTitle(),title.x-13*title.sx,y+20*title.sy,490*title.sx,27*ts*state.subtitleSize/100,720,contrast(state.titleColor),undefined,"subtitle");
   }
   const g=scheduleGeometry(),s=Math.min(g.w/658,g.h/64),stack=state.rowLayout==="stack",reverse=state.rowLayout==="reverse";
   const ink=contrast(state.cardColor);
@@ -1079,9 +1118,9 @@ function paint(ctx) {
       const labelH=stack?g.h*.46:state.dayY===0?g.h:g.h*.72;
       const labelY=stack||state.dayY!==0?day.y-labelH/2:y;
       capsule(ctx,day.x-day.w/2,labelY,day.w,labelH,Math.min(day.w,labelH)*.4375*state.cardRound/100,state.accent);
-      boundedText(ctx,state.dayFormat==="ko"?daysKo[date.getUTCDay()]:daysEn[date.getUTCDay()],day.x,day.y,day.w*.87,Math.min(labelH*.78,27*s*state.daySize/100*(stack?.83:1)),850,contrast(state.accent));
+      boundedText(ctx,state.dayFormat==="ko"?daysKo[date.getUTCDay()]:daysEn[date.getUTCDay()],day.x,day.y,day.w*.87,Math.min(labelH*.78,27*s*state.daySize/100*(stack?.83:1)),850,contrast(state.accent),undefined,"day");
     }
-    if(state.dateFormat!=="none")boundedText(ctx,customDate(date),dt.x,dt.y,dt.w,Math.min(g.h*(stack?.36:.84),27*s*state.dateSize/100),550,ink);
+    if(state.dateFormat!=="none")boundedText(ctx,customDate(date),dt.x,dt.y,dt.w,Math.min(g.h*(stack?.36:.84),27*s*state.dateSize/100),550,ink,undefined,"date");
     if(state.showDivider==="yes"&&state.dateFormat!=="none"){
       ctx.fillStyle=ink;
       if(stack)ctx.fillRect(g.x+g.w*.06,y+g.h*.49,g.w*.88,Math.max(1,s*2));
@@ -1114,7 +1153,84 @@ function loadPhoto() {
   else photo.removeAttribute("src");
 }
 
+const fontStyles = new Map();
+let fontJob = null;
+function fontSpec(role,size){
+  const choice=fontCatalog[state[role+"Font"]]||fontCatalog.system;
+  const original=fontRoles.find(([key])=>key===role)[2];
+  const weight=state[role+"Weight"]||(choice.family?(choice.weights?Math.min(900,original):400):original);
+  const stack=choice.family?`"${choice.family}", ${choice.serif?'serif':font}`:font;
+  return `${weight} ${size}px ${stack}`;
+}
+function deadline(promise,ms){
+  return new Promise((resolve,reject)=>{
+    const t=setTimeout(()=>reject(new Error("font timeout")),ms);
+    Promise.resolve(promise).then(v=>{clearTimeout(t);resolve(v);},e=>{clearTimeout(t);reject(e);});
+  });
+}
+function ensureFontStyle(id){
+  if(fontStyles.has(id))return fontStyles.get(id);
+  const f=fontCatalog[id];
+  const link=document.createElement("link");link.rel="stylesheet";link.referrerPolicy="no-referrer";
+  // No schedule text, account identifiers or user data are placed in the URL.
+  link.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(f.family).replace(/%20/g,"+")+f.weights+"&display=swap";
+  const load=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject;document.head.append(link);});
+  const job=deadline(load,12000).catch(error=>{link.remove();fontStyles.delete(id);throw error;});
+  fontStyles.set(id,job);return job;
+}
+function fontSamples(){
+  return {title:state.heading,subtitle:state.subtitle.trim()||weekTitle(),day:state.dayFormat==="ko"?daysKo.join(" "):daysEn.join(" "),date:Array.from({length:7},(_,i)=>customDate(dateFor(i))).join(" "),event:state.events.join(" ")};
+}
+function requestFonts(){
+  const samples=fontSamples();
+  const tasks=fontRoles.filter(([role])=>state[role+"Font"]!=="system").map(([role])=>({id:state[role+"Font"],spec:fontSpec(role,24),sample:samples[role].trim()||"한글 ABC 123"}));
+  const key=JSON.stringify(tasks);
+  if(fontJob?.key===key)return fontJob;
+  const job={key,ok:false,promise:null};fontJob=job;
+  const status=$("font-load-status"),message=$("font-status-text"),retry=$("retry-fonts");
+  retry.hidden=true;status.hidden=tasks.length===0;
+  if(!tasks.length){job.ok=true;job.promise=Promise.resolve();return job;}
+  message.textContent="선택한 웹폰트를 불러오는 중…";
+  job.promise=Promise.all(tasks.map(async ({id,spec,sample})=>{
+    await ensureFontStyle(id);
+    const faces=await deadline(document.fonts.load(spec,sample),12000);
+    if(!faces.length)throw new Error("font unavailable");
+  })).then(()=>{
+    job.ok=true;
+    if(fontJob===job){status.hidden=true;paint(context);}
+  }).catch(()=>{
+    if(fontJob===job){status.hidden=false;message.textContent="일부 웹폰트를 불러오지 못했습니다. 미리보기에는 대체 글꼴이 표시될 수 있습니다.";retry.hidden=false;paint(context);}
+  });
+  return job;
+}
+function initFontControls(){
+  const makeOptions=(select)=>{for(const [id,f] of Object.entries(fontCatalog)){const o=document.createElement("option");o.value=id;o.textContent=f.label;select.append(o);}};
+  const all=$("all-fonts");makeOptions(all);
+  const mixed=document.createElement("option");mixed.value="mixed";mixed.textContent="항목별 사용자 지정";mixed.disabled=true;all.append(mixed);
+  function sync(){
+    const family=state.titleFont;
+    all.value=fontRoles.every(([role])=>state[role+"Font"]===family)?family:"mixed";
+    for(const [role] of fontRoles){$(role+"Font").value=state[role+"Font"];$(role+"Weight").value=String(state[role+"Weight"]);}
+  }
+  for(const [role,label] of fontRoles){
+    const row=document.createElement("div");row.className="font-grid";
+    const f=document.createElement("label");f.className="field";f.textContent=label+" 폰트";
+    const select=document.createElement("select");select.id=role+"Font";makeOptions(select);f.append(select);
+    const w=document.createElement("label");w.className="field";w.textContent="굵기";
+    const weight=document.createElement("select");weight.id=role+"Weight";
+    for(const [v,text] of [[0,"기본"],[400,"보통"],[700,"굵게"],[900,"매우 굵게"]]){const o=document.createElement("option");o.value=String(v);o.textContent=text;weight.append(o);}
+    w.append(weight);row.append(f,w);$("font-fields").append(row);
+    select.addEventListener("change",()=>{state[select.id]=select.value;sync();commit();});
+    weight.addEventListener("change",()=>{state[weight.id]=Number(weight.value);commit();});
+  }
+  function applyAll(){if(!Object.hasOwn(fontCatalog,all.value))return;for(const [role] of fontRoles)state[role+"Font"]=all.value;sync();commit();}
+  all.addEventListener("change",applyAll);$("apply-all-fonts").addEventListener("click",applyAll);
+  $("reset-fonts").addEventListener("click",()=>{Object.assign(state,fontDefaults);sync();commit();});
+  $("retry-fonts").addEventListener("click",()=>{fontJob=null;requestFonts();});
+  sync();
+}
 function render() {
+  requestFonts();
   syncCanvas();
   syncTemplateSelection();
   paint(context);
@@ -1158,6 +1274,7 @@ const rows = state.events.map((event, index) => {
   return {day,dateInput,eventInput};
 });
 
+initFontControls();
 inputs.forEach((id) => {
   const input = $(id);
   input.value = state[id];
@@ -1281,7 +1398,14 @@ $("download").addEventListener("click", async () => {
   const button = $("download");
   button.disabled = true;
   try {
+    // FontFaceSet.load must finish before drawing the export canvas.
+    let job;
+    do {job=requestFonts();await job.promise;} while(job!==fontJob);
+    if(!job.ok){notice("선택한 폰트를 불러오지 못했습니다. 다시 불러오거나 기본 폰트로 변경한 뒤 PNG를 저장해 주세요.");return;}
     if (currentPhoto) await photo.decode();
+    // A text edit during image decoding can require a new Korean glyph subset.
+    do {job=requestFonts();await job.promise;} while(job!==fontJob);
+    if(!job.ok){notice("폰트를 불러오지 못했습니다. 다시 시도해 주세요.");return;}
     const output = document.createElement("canvas");
     output.width = WIDTH * state.resolution;
     output.height = HEIGHT * state.resolution;
