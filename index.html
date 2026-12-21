@@ -39,20 +39,35 @@ input:not([type=color],[type=range],[type=file]),select {color:var(--ink); backg
 input[type=date] {font-variant-numeric:tabular-nums}
 input::placeholder {color:#777165}
 .week {display:grid; gap:7px}
-.day-row {display:grid;grid-template-columns:25px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.day-row {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
+.day-row:first-child {padding-top:0}
 .day-row:last-child {padding-bottom:0;border-bottom:0}
-.day-row .day-name {grid-row:1 / 3;align-self:start;padding-top:10px}
-.day-row textarea {grid-column:2 / -1}
-.time-field {display:flex;min-width:0;gap:3px;align-items:center}
-.time-field input {flex:1;min-width:0;font-size:12px}
-.time-clear {display:grid;place-items:center;flex:none;width:24px;height:29px;border:0;border-radius:4px;background:transparent;color:var(--dim);font-size:18px;padding:0}
+.day-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
+.day-name {font-weight:800;font-size:14px;display:flex;align-items:baseline;gap:8px}
+.day-name time {font-size:12px;color:var(--dim);font-weight:600;font-variant-numeric:tabular-nums}
+.day-row .day-name.weekend {color:var(--brand)}
+.time-picker {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.time-select {position:relative;display:inline-flex;min-width:0;align-items:center}
+.time-select::after {content:"";position:absolute;right:9px;top:50%;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #756958;transform:translateY(-30%);pointer-events:none}
+.time-picker .time-select select {appearance:none;-webkit-appearance:none;cursor:pointer;min-height:36px;width:64px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding:5px 21px 5px 9px}
+.time-picker .time-select.minute select {width:68px}
+.time-separator {font-weight:700;color:var(--dim);font-size:14px}
+.period-group {display:flex;align-items:center;gap:4px;margin-left:auto}
+.period-option {display:flex;align-items:center;gap:3px;cursor:pointer;padding:5px 6px;border:1px solid var(--line);border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap;background:#fffdfa}
+.period-option:has(input:checked) {background:#fdf1e9;border-color:#c78b6e;color:#963513}
+.period-option input[type=radio] {appearance:auto;-webkit-appearance:radio;flex:none;width:13px;height:13px;min-height:0;min-width:0;margin:0;padding:0;accent-color:var(--brand)}
+.time-clear {font-size:12px;border:0;background:none;color:var(--dim);padding:3px 5px;border-radius:4px;cursor:pointer}
 .time-clear:hover {background:#f9e4d7;color:var(--brand)}
+.bulk-time {display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbf6ed}
+.bulk-time h3 {font-size:14px;margin:0;font-weight:800}
+.bulk-actions {display:flex;gap:7px;align-items:end}
+.bulk-actions .field {flex:1;min-width:0}
+.bulk-actions .btn {flex:none;white-space:nowrap}
+.bulk-actions .btn:disabled {opacity:.5;cursor:not-allowed}
 .date-time-settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .date-time-settings .wide {grid-column:1 / -1}
 #date-display-sample {font-variant-numeric:tabular-nums}
-@media(max-width:360px) {.day-row {grid-template-columns:19px minmax(0,1fr) minmax(0,1fr)}.time-field input {padding-inline:3px}.time-clear{width:18px}}
-.day-name {font-weight:800; text-align:center; font-size:14px}
-.day-row:nth-child(n+6) .day-name {color:var(--brand)}
+@media(max-width:360px) {.period-group{margin-left:0}.period-option{padding-inline:4px}.time-picker .time-select select{width:58px}.time-picker .time-select.minute select{width:62px}}
 .day-row textarea {display:block; width:100%; min-width:0; min-height:37px; max-height:280px; padding:7px 8px; line-height:1.45; font-size:14px; color:var(--ink); background:white; border:1px solid #d9d3c7; border-radius:7px; resize:none; overflow-y:auto; overflow-wrap:anywhere}
 .day-row textarea::placeholder {color:#777165}
 .subtle {color:var(--dim); font-size:13px; line-height:1.55}
@@ -212,7 +227,16 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
           <label class="field" id="time-placement-field">일자·시간 배치<select id="timePlacement"><option value="auto">자동</option><option value="stack">두 줄</option><option value="inline">한 줄</option></select></label>
         </div>
         <p id="date-display-sample" class="subtle" aria-live="polite"></p>
-        <p class="subtle">각 날짜의 방송 시간을 선택하세요. 미입력 시 시간은 표시하지 않습니다. 일정 내용은 Enter로 줄바꿈할 수 있습니다.</p>
+        <section class="bulk-time" aria-labelledby="bulk-time-heading">
+          <h3 id="bulk-time-heading">방송 시간 일괄 설정</h3>
+          <div id="bulk-time-picker"></div>
+          <div class="bulk-actions">
+            <label class="field">적용 대상<select id="bulk-time-scope"><option value="all">전체 7일</option><option value="scheduled">내용이 있는 날</option><option value="empty">시간 미입력인 날</option></select></label>
+            <button id="apply-bulk-time" class="btn primary" type="button" disabled>일괄 적용</button>
+          </div>
+        </section>
+        <div id="date-override-notice" class="row-head" hidden><p class="subtle">이전에 지정한 날짜가 유지되어 있습니다.</p><button class="text-btn" id="reset-dates" type="button">자동 날짜 적용</button></div>
+        <p class="subtle">날짜와 요일은 자동으로 표시됩니다. 시·분을 선택하고 오전/오후를 체크하세요. 일정 내용은 Enter로 줄바꿈할 수 있습니다.</p>
         <div id="week" class="week"></div>
       </div>
     </section>
@@ -408,6 +432,21 @@ function dateTimeOf(value){
     timePlacement:choose(value.timePlacement,["auto","stack","inline"],"auto"),
     times:Array.from({length:7},(_,i)=>validTime(value.times?.[i])?value.times[i]:"")
   };
+}
+function splitPickerTime(value){
+  if(!validTime(value))return {hour:"",minute:"00",period:"pm"};
+  const [hh,minute]=value.split(":"),hour=Number(hh);
+  return {hour:String(hour%12||12),minute,period:hour<12?"am":"pm"};
+}
+function joinPickerTime(hour,minute,period){
+  if(!/^(?:[1-9]|1[0-2])$/.test(String(hour))||!/^[0-5]\d$/.test(String(minute))||!["am","pm"].includes(period))return "";
+  const hh=Number(hour)%12+(period==="pm"?12:0);
+  return String(hh).padStart(2,"0")+":"+minute;
+}
+function bulkTimeIndices(scope,events,times){
+  return Array.from({length:7},(_,i)=>i).filter(i=>
+    scope==="scheduled"?String(events[i]||"").trim().length>0:
+    scope==="empty"?!validTime(times[i]):scope==="all");
 }
 function formatBroadcastTime(value,format){
   if(!validTime(value))return "";
@@ -1274,18 +1313,17 @@ function paint(ctx) {
 
 function refreshDates() {
   $("subtitle").placeholder = weekTitle();
-  rows.forEach(({day, dateInput, timeInput, clearTime, eventInput}, index) => {
-    const date = dateFor(index);
-    const weekday = daysKo[date.getUTCDay()];
-    day.textContent = weekday;
-    dateInput.value = iso(date);
-    dateInput.setAttribute("aria-label", `${index + 1}번째 날짜`);
-    timeInput.value=state.times[index];
-    timeInput.setAttribute("aria-label",`${weekday}요일 방송 시간`);
-    clearTime.hidden=!state.times[index];
-    clearTime.setAttribute("aria-label",`${weekday}요일 방송 시간 지우기`);
-    eventInput.setAttribute("aria-label", `${weekday}요일 일정`);
+  rows.forEach(({day,dateText,picker,clearTime,eventInput},index)=>{
+    const date=dateFor(index),weekday=daysKo[date.getUTCDay()];
+    day.textContent=weekday+"요일";
+    day.parentElement.classList.toggle("weekend",date.getUTCDay()===0||date.getUTCDay()===6);
+    dateText.textContent=String(date.getUTCMonth()+1)+"."+String(date.getUTCDate()).padStart(2,"0")+".";
+    dateText.dateTime=iso(date);
+    picker.setLabel(weekday+"요일");
+    clearTime.setAttribute("aria-label",weekday+"요일 방송 시간 지우기");
+    eventInput.setAttribute("aria-label",weekday+"요일 일정");
   });
+  $("date-override-notice").hidden=!state.overrides.some(Boolean);
 }
 
 function loadPhoto() {
@@ -1394,46 +1432,84 @@ function resizeEventInput(input){
   input.style.height="auto";
   input.style.height=Math.max(37,input.scrollHeight+2)+"px";
 }
-const rows = state.events.map((event, index) => {
-  const row = document.createElement("div");
-  row.className = "day-row";
-  const day = document.createElement("span");
-  day.className = "day-name";
-  const dateInput = document.createElement("input");
-  dateInput.type = "date";
-  dateInput.min = "1900-01-01";
-  dateInput.max = "9999-12-31";
-  const timeField=document.createElement("div");timeField.className="time-field";
-  const timeInput=document.createElement("input");timeInput.type="time";timeInput.step=60;timeInput.value=state.times[index];timeInput.title="방송 시작 시간 (선택)";
-  const clearTime=document.createElement("button");clearTime.type="button";clearTime.className="time-clear";clearTime.textContent="×";clearTime.hidden=!state.times[index];clearTime.title="시간 지우기";
-  timeField.append(timeInput,clearTime);
-  timeInput.addEventListener("input",()=>{
-    if(timeInput.value!==""&&!validTime(timeInput.value))return;
-    state.times[index]=timeInput.value;clearTime.hidden=!timeInput.value;commit();
+function makeTimePicker(id,value,onChange){
+  const root=document.createElement("div");root.className="time-picker";
+  const select=(name,values,placeholder)=>{
+    const wrap=document.createElement("span");wrap.className="time-select "+name;
+    const input=document.createElement("select");input.id=id+"-"+name;
+    if(placeholder){const option=document.createElement("option");option.value="";option.textContent=placeholder;input.append(option);}
+    for(const [v,label] of values){const option=document.createElement("option");option.value=v;option.textContent=label;input.append(option);}
+    wrap.append(input);return {wrap,input};
+  };
+  const hours=select("hour",Array.from({length:12},(_,i)=>[String(i+1),String(i+1)+"시"]),"시");
+  const minutes=select("minute",Array.from({length:60},(_,i)=>{
+    const mm=String(i).padStart(2,"0");return [mm,mm+"분"];
+  }),null);
+  const periods=document.createElement("div");periods.className="period-group";periods.setAttribute("role","group");
+  const radios={};
+  for(const [key,text] of [["am","오전"],["pm","오후"]]){
+    const label=document.createElement("label");label.className="period-option";
+    const radio=document.createElement("input");radio.type="radio";radio.name=id+"-period";radio.value=key;
+    const caption=document.createElement("span");caption.textContent=text;
+    label.append(radio,caption);periods.append(label);radios[key]=radio;
+  }
+  root.append(hours.wrap,minutes.wrap,periods);
+  const getValue=()=>joinPickerTime(hours.input.value,minutes.input.value,radios.am.checked?"am":"pm");
+  const setValue=value=>{
+    const parts=splitPickerTime(value);
+    hours.input.value=parts.hour;minutes.input.value=parts.minute;
+    radios.am.checked=parts.period==="am";radios.pm.checked=parts.period==="pm";
+  };
+  const setLabel=label=>{
+    hours.input.setAttribute("aria-label",label+" 시 선택");
+    minutes.input.setAttribute("aria-label",label+" 분 선택");
+    periods.setAttribute("aria-label",label+" 오전 오후 선택");
+  };
+  for(const control of [hours.input,minutes.input,radios.am,radios.pm])control.addEventListener("change",()=>onChange(getValue()));
+  setValue(value);setLabel("방송 시간");
+  return {root,getValue,setValue,setLabel,focusHour:()=>hours.input.focus()};
+}
+const rows = state.events.map((event,index)=>{
+  const row=document.createElement("div");row.className="day-row";
+  const heading=document.createElement("div");heading.className="day-heading";
+  const dateLabel=document.createElement("span");dateLabel.className="day-name";
+  const day=document.createElement("span"),dateText=document.createElement("time");
+  dateLabel.append(day,dateText);
+  const clearTime=document.createElement("button");clearTime.type="button";clearTime.className="time-clear";clearTime.textContent="시간 지우기";clearTime.hidden=!state.times[index];
+  heading.append(dateLabel,clearTime);
+  const picker=makeTimePicker("day-time-"+index,state.times[index],value=>{
+    if(state.times[index]===value)return;
+    state.times[index]=value;clearTime.hidden=!value;commit();
   });
-  clearTime.addEventListener("click",()=>{state.times[index]="";timeInput.value="";clearTime.hidden=true;commit();timeInput.focus();});
-  const eventInput = document.createElement("textarea");
-  eventInput.rows = 1;
-  eventInput.maxLength = 100;
-  eventInput.placeholder = "방송 내용";
-  eventInput.value = event;
-  row.append(day,dateInput,timeField,eventInput);
-  $("week").append(row);
-  dateInput.addEventListener("change", () => {
-    if (!dateInput.validity.valid) {
-      refreshDates();
-      return;
-    }
-    state.overrides[index] = dateInput.value;
-    refreshDates();
-    commit();
+  clearTime.addEventListener("click",()=>{
+    state.times[index]="";picker.setValue("");clearTime.hidden=true;commit();picker.focusHour();
   });
-  eventInput.addEventListener("input", () => {
-    state.events[index] = eventInput.value;
-    resizeEventInput(eventInput);
-    commit();
+  const eventInput=document.createElement("textarea");
+  eventInput.rows=1;eventInput.maxLength=100;eventInput.placeholder="방송 내용";eventInput.value=event;
+  row.append(heading,picker.root,eventInput);$("week").append(row);
+  eventInput.addEventListener("input",()=>{
+    state.events[index]=eventInput.value;resizeEventInput(eventInput);commit();
   });
-  return {day,dateInput,timeInput,clearTime,eventInput};
+  return {day,dateText,picker,clearTime,eventInput};
+});
+const bulkApply=$("apply-bulk-time");
+const bulkPicker=makeTimePicker("bulk-time","",value=>{bulkApply.disabled=!validTime(value);});
+bulkPicker.setLabel("일괄 적용 시간");
+$("bulk-time-picker").append(bulkPicker.root);
+bulkApply.addEventListener("click",()=>{
+  const value=bulkPicker.getValue();
+  if(!validTime(value)||editor.readOnly)return;
+  const indices=bulkTimeIndices($("bulk-time-scope").value,state.events,state.times);
+  if(!indices.length){notice("적용할 날짜가 없습니다.");return;}
+  for(const i of indices){
+    state.times[i]=value;rows[i].picker.setValue(value);rows[i].clearTime.hidden=false;
+  }
+  commit();notice(indices.length+"일의 방송 시간을 "+formatBroadcastTime(value,state.timeFormat)+"로 적용했습니다.");
+});
+$("reset-dates").addEventListener("click",()=>{
+  if(!state.overrides.some(Boolean))return;
+  if(!window.confirm("기존 개별 날짜를 지우고 시작 날짜부터 7일을 자동 배치할까요? 일정과 방송 시간은 유지됩니다."))return;
+  state.overrides.fill("");refreshDates();commit();
 });
 
 function resizeAllEventInputs(){rows.forEach(({eventInput})=>resizeEventInput(eventInput));}
@@ -1505,7 +1581,8 @@ $("center-photo").addEventListener("click", () => { resetPhotoTransform(); commi
 $("clear-events").addEventListener("click", () => {
   if ((state.events.some(Boolean)||state.times.some(Boolean)) && !window.confirm("일주일의 일정 내용과 방송 시간을 모두 비울까요?")) return;
   state.events.fill("");state.times.fill("");
-  rows.forEach(({eventInput,timeInput,clearTime}) => { eventInput.value = "";resizeEventInput(eventInput);timeInput.value="";clearTime.hidden=true; });
+  rows.forEach(({eventInput,picker,clearTime}) => { eventInput.value = "";resizeEventInput(eventInput);picker.setValue("");clearTime.hidden=true; });
+  bulkPicker.setValue("");bulkApply.disabled=true;
   commit();
 });
 
