@@ -10,7 +10,7 @@
 :root {color-scheme:light; --paper:#f5f4ef; --ink:#25231f; --dim:#686358; --line:#e5e0d5; --brand:#b8421b; --focus:#c64f25; font-family:system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
 * {box-sizing:border-box}
 body {margin:0; background:var(--paper); color:var(--ink)}
-button,input,select {font:inherit}
+button,input,select,textarea {font:inherit}
 button {cursor:pointer}
 :focus-visible {outline:2px solid var(--focus); outline-offset:3px}
 header {position:sticky; top:0; z-index:1; border-bottom:1px solid var(--line); background:#fffdfa}
@@ -39,9 +39,22 @@ input:not([type=color],[type=range],[type=file]),select {color:var(--ink); backg
 input[type=date] {font-variant-numeric:tabular-nums}
 input::placeholder {color:#777165}
 .week {display:grid; gap:7px}
-.day-row {display:grid; grid-template-columns:25px minmax(122px,.92fr) minmax(0,1fr); align-items:center; gap:6px}
+.day-row {display:grid;grid-template-columns:25px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.day-row:last-child {padding-bottom:0;border-bottom:0}
+.day-row .day-name {grid-row:1 / 3;align-self:start;padding-top:10px}
+.day-row textarea {grid-column:2 / -1}
+.time-field {display:flex;min-width:0;gap:3px;align-items:center}
+.time-field input {flex:1;min-width:0;font-size:12px}
+.time-clear {display:grid;place-items:center;flex:none;width:24px;height:29px;border:0;border-radius:4px;background:transparent;color:var(--dim);font-size:18px;padding:0}
+.time-clear:hover {background:#f9e4d7;color:var(--brand)}
+.date-time-settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.date-time-settings .wide {grid-column:1 / -1}
+#date-display-sample {font-variant-numeric:tabular-nums}
+@media(max-width:360px) {.day-row {grid-template-columns:19px minmax(0,1fr) minmax(0,1fr)}.time-field input {padding-inline:3px}.time-clear{width:18px}}
 .day-name {font-weight:800; text-align:center; font-size:14px}
 .day-row:nth-child(n+6) .day-name {color:var(--brand)}
+.day-row textarea {display:block; width:100%; min-width:0; min-height:37px; max-height:280px; padding:7px 8px; line-height:1.45; font-size:14px; color:var(--ink); background:white; border:1px solid #d9d3c7; border-radius:7px; resize:none; overflow-y:auto; overflow-wrap:anywhere}
+.day-row textarea::placeholder {color:#777165}
 .subtle {color:var(--dim); font-size:13px; line-height:1.55}
 .stage {position:sticky; top:88px; min-width:0; border:1px solid var(--line); border-radius:15px; background:#fffdfa; overflow:hidden}
 .stage .panel-heading {padding:15px 17px; margin:0; min-height:59px}
@@ -189,10 +202,17 @@ input[type=range] {width:100%; accent-color:var(--brand); margin:0}
       </div>
     </details>
     <section class="panel" aria-labelledby="schedule-heading">
-      <div class="panel-heading"><h2 id="schedule-heading">주간 일정</h2><button class="text-btn" id="clear-events" type="button">일정 내용 비우기</button></div>
+      <div class="panel-heading"><h2 id="schedule-heading">주간 일정</h2><button class="text-btn" id="clear-events" type="button">내용·시간 비우기</button></div>
       <div class="fields">
         <label class="field">시작 날짜<input type="date" id="start" min="1900-01-01" max="9999-12-25"></label>
         <label class="field">주간 제목<input id="subtitle" maxlength="70" placeholder="날짜에 맞춰 자동 입력"></label>
+        <div class="date-time-settings">
+          <label class="field wide">날짜·시간 표시<select id="dateFormat"><option value="dayTime">일자 + 방송 시간</option><option value="timeOnly">방송 시간만</option><option value="day">일자만</option><option value="full">기존 날짜 + 요일</option><option value="short">월.일.</option><option value="slash">월/일</option><option value="none">숨기기</option></select></label>
+          <label class="field" id="time-format-field">시간 표기<select id="timeFormat"><option value="24">24시간제 · 20:30</option><option value="12-ko">12시간제 · 오후 8:30</option><option value="12-en">12시간제 · 8:30 PM</option><option value="24-text">한글 24시간 · 20시 30분</option><option value="12-text">한글 12시간 · 오후 8시 30분</option></select></label>
+          <label class="field" id="time-placement-field">일자·시간 배치<select id="timePlacement"><option value="auto">자동</option><option value="stack">두 줄</option><option value="inline">한 줄</option></select></label>
+        </div>
+        <p id="date-display-sample" class="subtle" aria-live="polite"></p>
+        <p class="subtle">각 날짜의 방송 시간을 선택하세요. 미입력 시 시간은 표시하지 않습니다. 일정 내용은 Enter로 줄바꿈할 수 있습니다.</p>
         <div id="week" class="week"></div>
       </div>
     </section>
@@ -354,10 +374,9 @@ const layoutGroups = [
     ["dayX","요일 좌우","range",0,-75,75,1,"%"],["dayY","요일 상하","range",0,-50,50,1,"%"],["daySize","요일 글자 크기","range",100,50,180,5,"%"],
     ["dayFormat","요일 표시","select","en",[["en","영문 MON"],["ko","한글 월"],["none","숨기기"]]],
     ["dateX","날짜 좌우","range",0,-75,75,1,"%"],["dateY","날짜 상하","range",0,-50,50,1,"%"],["dateSize","날짜 글자 크기","range",100,50,180,5,"%"],
-    ["dateFormat","날짜 표시","select","full",[["full","12.09.(수)"],["short","12.09."],["slash","12/09"],["day","09일"],["none","숨기기"]]],
     ["eventX","내용 좌우","range",0,-75,75,1,"%"],["eventY","내용 상하","range",0,-50,50,1,"%"],["eventSize","내용 글자 크기","range",100,50,180,5,"%"],
     ["eventAlign","내용 정렬","select","center",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]],
-    ["eventWrap","긴 내용 표시","select","single",[["single","한 줄 (자동 축소)"],["wrap","최대 두 줄 (자동 축소)"]]],
+    ["eventWrap","긴 내용 표시","select","single",[["single","입력한 줄바꿈 유지 · 긴 줄 축소"],["wrap","입력 줄바꿈 + 자동 줄바꿈"]]],
   ]},
   {name:"제목 설정", open:false, fields:[
     ["heading","메인 제목","text","SCHEDULE",50],
@@ -373,6 +392,37 @@ function layoutOf(value) {
     const v=value[key];
     return [key,type==="select" ? (a.some(([id])=>id===v)?v:initial) : type==="text" ? (typeof v==="string"&&v.length<=a?v:initial) : (Number.isInteger(v)&&v>=a&&v<=b?v:initial)];
   }));
+}
+const dateTimeDefaults={dateFormat:"dayTime",timeFormat:"24",timePlacement:"auto",times:Array(7).fill("")};
+const validTime=v=>typeof v==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
+function dateTimeOf(value){
+  const choose=(v,allowed,fallback)=>allowed.includes(v)?v:fallback;
+  // Older records used full as the original default. Migrate that display,
+  // without touching actual dates, while retaining other custom date modes.
+  const legacy=!Array.isArray(value.times);
+  const dateFormat=legacy&&value.dateFormat==="full"?"dayTime":
+    choose(value.dateFormat,["dayTime","timeOnly","day","full","short","slash","none"],"dayTime");
+  return {
+    dateFormat,
+    timeFormat:choose(value.timeFormat,["24","12-ko","12-en","24-text","12-text"],"24"),
+    timePlacement:choose(value.timePlacement,["auto","stack","inline"],"auto"),
+    times:Array.from({length:7},(_,i)=>validTime(value.times?.[i])?value.times[i]:"")
+  };
+}
+function formatBroadcastTime(value,format){
+  if(!validTime(value))return "";
+  const [hh,mm]=value.split(":"),hour=Number(hh),h12=hour%12||12,meridiem=hour<12;
+  if(format==="12-ko")return `${meridiem?"오전":"오후"} ${h12}:${mm}`;
+  if(format==="12-en")return `${h12}:${mm} ${meridiem?"AM":"PM"}`;
+  if(format==="24-text")return `${hour}시${mm==="00"?"":" "+Number(mm)+"분"}`;
+  if(format==="12-text")return `${meridiem?"오전":"오후"} ${h12}시${mm==="00"?"":" "+Number(mm)+"분"}`;
+  return value;
+}
+function dateDisplayParts(day,time,settings){
+  if(settings.dateFormat==="timeOnly")return time?[time]:[];
+  if(settings.dateFormat!=="dayTime"||!time)return [day];
+  const stack=settings.timePlacement==="stack"||(settings.timePlacement==="auto"&&settings.rowLayout!=="stack");
+  return stack?[day,time]:[day+"  "+time];
 }
 function settingsOf(raw) {
   if (typeof raw !== "string") return null;
@@ -401,7 +451,7 @@ function settingsOf(raw) {
       backgroundAngle:integer(value.backgroundAngle,0,359,0), backgroundSplit:integer(value.backgroundSplit,10,90,42),
       patternArea:choice(value.patternArea,["left","full","right"],"left"),
       patternScale:integer(value.patternScale,25,200,100), patternOpacity:integer(value.patternOpacity,0,100,100),
-      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa"), ...layoutOf(value), ...fontsOf(value)};
+      titleColor:color(value.titleColor,pattern), cardColor:color(value.cardColor,"#fffefa"), ...layoutOf(value), ...fontsOf(value), ...dateTimeOf(value)};
   } catch {return null;}
 }
 
@@ -663,7 +713,7 @@ const defaults = {
   background:themes[0][1], pattern:themes[0][2], accent:themes[0][3], patternMode:"diamond",
   backgroundMode:"solid", backgroundColorCount:2, background2:themes[0][2], background3:"#ffffff",
   backgroundAngle:0, backgroundSplit:42, patternArea:"left", patternScale:100, patternOpacity:100,
-  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1, ...layoutDefaults, ...fontDefaults
+  titleColor:themes[0][2], cardColor:"#fffefa", photo:"", zoom:100, offsetX:0, offsetY:0, resolution:1, ...layoutDefaults, ...fontDefaults, ...dateTimeDefaults
 };
 const $ = (id) => document.getElementById(id);
 const state = Object.assign(structuredClone(defaults), editor.settings);
@@ -1071,25 +1121,98 @@ function photoGeometry(){
   const w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;
   return {x:r.x+(r.w-w)/2+state.offsetX,y:r.y+(r.h-h)/2+state.offsetY,w,h,r};
 }
-function customDate(date){
+function customDate(date,index){
   const [,m,d]=iso(date).split("-");
-  return state.dateFormat==="none"?"":state.dateFormat==="short"?`${m}.${d}.`:state.dateFormat==="slash"?`${m}/${d}`:state.dateFormat==="day"?`${d}일`:dateLabel(date);
+  if(state.dateFormat==="none")return [];
+  if(state.dateFormat==="short")return [`${m}.${d}.`];
+  if(state.dateFormat==="slash")return [`${m}/${d}`];
+  if(state.dateFormat==="full")return [dateLabel(date)];
+  // Show month only when the actual date belongs to another month/year.
+  const crossMonth=iso(date).slice(0,7)!==state.start.slice(0,7);
+  const day=crossMonth?`${Number(m)}월 ${Number(d)}일`:`${Number(d)}일`;
+  return dateDisplayParts(day,formatBroadcastTime(state.times[index],state.timeFormat),state);
 }
-function eventText(ctx,value,x,y,w,h,size,fill){
-  if(!value)return;
-  const align=state.eventAlign;
-  const lines=[value];
-  let fs=size;
-  ctx.font=fontSpec("event",fs);
-  if(state.eventWrap==="wrap"&&ctx.measureText(value).width>w){
-    const chars=Array.from(value);let best=1,score=Infinity;
-    for(let i=1;i<chars.length;i++){const a=chars.slice(0,i).join(""),b=chars.slice(i).join("");const diff=Math.max(ctx.measureText(a).width,ctx.measureText(b).width)+(chars[i-1]===" "?0:fs*.15);if(diff<score){score=diff;best=i;}}
-    if(chars.length>1)lines.splice(0,1,chars.slice(0,best).join("").trim(),chars.slice(best).join("").trim());
+function paintDateText(ctx,parts,slot,size,fill){
+  if(!parts.length)return;
+  const w=slot.w*.92;
+  ctx.font=fontSpec("date",size);
+  const width=Math.max(1,...parts.map(part=>ctx.measureText(part).width));
+  const fs=Math.max(.5,Math.min(size,size*w/width,slot.height*.92/(parts.length*1.14)));
+  const half=parts.length*fs*1.14/2;
+  const center=clamp(slot.y,slot.top+half,slot.top+slot.height-half);
+  ctx.font=fontSpec("date",fs);ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=fill;
+  parts.forEach((part,i)=>ctx.fillText(part,slot.x,center+(i-(parts.length-1)/2)*fs*1.14,w));
+}
+function refreshTimeSettings(){
+  const visible=["dayTime","timeOnly"].includes(state.dateFormat);
+  $("time-format-field").hidden=!visible;
+  $("time-placement-field").hidden=state.dateFormat!=="dayTime";
+  const sample=state.dateFormat==="dayTime"||state.dateFormat==="timeOnly"
+    ?dateDisplayParts("21일",formatBroadcastTime("20:30",state.timeFormat),state).join(" / ")
+    :({day:"21일",full:"12.21.(월)",short:"12.21.",slash:"12/21",none:"표시하지 않음"}[state.dateFormat]||"");
+  $("date-display-sample").textContent="표시 예시: "+sample;
+}
+
+// Explicit newlines are preserved in either wrap mode. Automatic wrapping also
+// respects existing newlines and works with Korean text and unspaced strings.
+function eventLines(ctx,value,width,size){
+  ctx.font=fontSpec("event",size);
+  const paragraphs=String(value).replace(/\r\n?/g,"\n").split("\n");
+  if(state.eventWrap!=="wrap")return paragraphs;
+  const lines=[];
+  for(const paragraph of paragraphs){
+    if(!paragraph||ctx.measureText(paragraph).width<=width){lines.push(paragraph);continue;}
+    const chars=typeof Intl.Segmenter==="function"
+      ?Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(paragraph),part=>part.segment)
+      :Array.from(paragraph);
+    let start=0;
+    while(start<chars.length){
+      let end=start+1,lastSpace=-1;
+      while(end<=chars.length&&ctx.measureText(chars.slice(start,end).join("")).width<=width){
+        if(/\s/u.test(chars[end-1]))lastSpace=end;
+        end++;
+      }
+      let cut=Math.max(start+1,end-1);
+      if(cut<chars.length&&lastSpace>start)cut=lastSpace;
+      lines.push(chars.slice(start,cut).join("").trimEnd());
+      start=cut;
+      while(start<chars.length&&/\s/u.test(chars[start]))start++;
+    }
   }
-  fs=Math.max(6,Math.min(fs,h/(lines.length*1.13),fs*w/Math.max(1,...lines.map(line=>ctx.measureText(line).width))));
+  return lines.length?lines:[""];
+}
+function scheduleRows(ctx){
+  const g=scheduleGeometry(),stack=state.rowLayout==="stack";
+  const baseSize=32*Math.min(g.w/658,g.h/64)*state.eventSize/100;
+  const eventWidth=g.w*(stack?.92:.612);
+  const lines=state.events.map(value=>eventLines(ctx,value,eventWidth,baseSize));
+  // Keep the original seven-card dimensions for single-line schedules.
+  // Extra lines receive extra height; the whole group fits the selected canvas.
+  const gap=g.step-g.h;
+  const desired=lines.map(list=>g.h+Math.max(0,list.length-1)*Math.max(g.h*.45,baseSize*1.17));
+  const budget=7*g.h;
+  const contentScale=Math.min(1,budget/desired.reduce((a,b)=>a+b,0));
+  let y=g.y;
+  const rows=desired.map((height,i)=>{
+    const h=height*contentScale;
+    const baseH=g.h*contentScale;
+    const row={y,h,baseH,lines:lines[i],fontSize:baseSize*contentScale};
+    y+=h+gap;
+    return row;
+  });
+  return {...g,rows,total:y-gap-g.y};
+}
+function eventText(ctx,lines,x,y,w,h,size,fill,bandTop,bandHeight){
+  if(!lines.some(line=>line.length))return;
+  const align=state.eventAlign;
+  ctx.font=fontSpec("event",size);
+  const maxWidth=Math.max(1,...lines.map(line=>ctx.measureText(line).width));
+  const fs=Math.max(.5,Math.min(size,h/(lines.length*1.17),size*w/maxWidth));
   ctx.font=fontSpec("event",fs);ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=fill;
   const anchor=align==="left"?x-w/2:align==="right"?x+w/2:x;
-  lines.forEach((line,i)=>ctx.fillText(line,anchor,y+(i-(lines.length-1)/2)*fs*1.13,w));
+  const half=lines.length*fs*1.17/2;
+  if(lines.length>1)y=clamp(y,bandTop+half,bandTop+bandHeight-half);
+  lines.forEach((line,i)=>ctx.fillText(line,anchor,y+(i-(lines.length-1)/2)*fs*1.17,w));
 }
 function paint(ctx) {
   paintBackground(ctx);paintPattern(ctx);
@@ -1104,41 +1227,63 @@ function paint(ctx) {
     capsule(ctx,title.x-273*title.sx,y,520*title.sx,37*title.sy,Math.min(19*ts,18.5*title.sy),state.titleColor);
     boundedText(ctx,state.subtitle.trim()||weekTitle(),title.x-13*title.sx,y+20*title.sy,490*title.sx,27*ts*state.subtitleSize/100,720,contrast(state.titleColor),undefined,"subtitle");
   }
-  const g=scheduleGeometry(),s=Math.min(g.w/658,g.h/64),stack=state.rowLayout==="stack",reverse=state.rowLayout==="reverse";
+  const g=scheduleRows(ctx),stack=state.rowLayout==="stack",reverse=state.rowLayout==="reverse";
   const ink=contrast(state.cardColor);
   // Coordinates are relative to one card, so every day responds consistently.
   const base=stack?{day:[.16,.25,.27],date:[.63,.25,.57],event:[.5,.75,.92]}:reverse?{day:[.929,.531,.141],date:[.763,.531,.176],event:[.327,.531,.612]}:{day:[.071,.531,.141],date:[.237,.531,.176],event:[.6725,.531,.612]};
-  function slot(name,y){const [bx,by,bw]=base[name];const w=bw*g.w;return {x:g.x+clamp(bx+state[name+"X"]/100,bw/2,1-bw/2)*g.w,y:y+clamp(by+state[name+"Y"]/100,.12,.88)*g.h,w};}
+  function slot(name,row){
+    const [bx,by,bw]=base[name];const w=bw*g.w;
+    let top=row.y,height=row.h,center=by;
+    if(stack){
+      // Two-tier layouts keep the date/weekday band compact and allocate the
+      // newly available height below it to the event text.
+      const band=row.baseH*.49;
+      if(name==="event"){top+=band;height=row.h-band;center=(by-.49)/.51;}
+      else {height=band;center=by/.49;}
+    }
+    return {x:g.x+clamp(bx+state[name+"X"]/100,bw/2,1-bw/2)*g.w,
+      y:top+clamp(center+state[name+"Y"]/100,.12,.88)*height,w,top,height};
+  }
   for(let i=0;i<7;i++){
-    const y=g.y+i*g.step,date=dateFor(i),day=slot("day",y),dt=slot("date",y),ev=slot("event",y);
-    const radius=Math.min(g.w,g.h)/2*state.cardRound/100;
-    capsule(ctx,g.x,y,g.w,g.h,radius,state.cardColor);
-    ctx.save();ctx.beginPath();ctx.roundRect(g.x,y,g.w,g.h,radius);ctx.clip();
+    const row=g.rows[i],{y,h,baseH}=row,date=dateFor(i),day=slot("day",row),dt=slot("date",row),ev=slot("event",row);
+    const s=Math.min(g.w/658,baseH/64);
+    const radius=Math.min(g.w,h)/2*state.cardRound/100;
+    capsule(ctx,g.x,y,g.w,h,radius,state.cardColor);
+    ctx.save();ctx.beginPath();ctx.roundRect(g.x,y,g.w,h,radius);ctx.clip();
     if(state.dayFormat!=="none"){
-      const labelH=stack?g.h*.46:state.dayY===0?g.h:g.h*.72;
+      const labelH=stack?baseH*.46:state.dayY===0?h:h*.72;
       const labelY=stack||state.dayY!==0?day.y-labelH/2:y;
       capsule(ctx,day.x-day.w/2,labelY,day.w,labelH,Math.min(day.w,labelH)*.4375*state.cardRound/100,state.accent);
       boundedText(ctx,state.dayFormat==="ko"?daysKo[date.getUTCDay()]:daysEn[date.getUTCDay()],day.x,day.y,day.w*.87,Math.min(labelH*.78,27*s*state.daySize/100*(stack?.83:1)),850,contrast(state.accent),undefined,"day");
     }
-    if(state.dateFormat!=="none")boundedText(ctx,customDate(date),dt.x,dt.y,dt.w,Math.min(g.h*(stack?.36:.84),27*s*state.dateSize/100),550,ink,undefined,"date");
+    if(state.dateFormat!=="none"){
+      const parts=customDate(date,i),size=Math.min(baseH*(stack?.36:.84),27*s*state.dateSize/100);
+      if(["dayTime","timeOnly","day"].includes(state.dateFormat))paintDateText(ctx,parts,dt,size,ink);
+      else if(parts.length)boundedText(ctx,parts[0],dt.x,dt.y,dt.w,size,550,ink,undefined,"date");
+    }
     if(state.showDivider==="yes"&&state.dateFormat!=="none"){
       ctx.fillStyle=ink;
-      if(stack)ctx.fillRect(g.x+g.w*.06,y+g.h*.49,g.w*.88,Math.max(1,s*2));
-      else {const divider=reverse?dt.x-dt.w/2-g.w*.01:dt.x+dt.w/2+g.w*.009;ctx.fillRect(divider,y+g.h*.016,Math.max(1,7*g.w/658),g.h*.968);}
+      if(stack)ctx.fillRect(g.x+g.w*.06,y+baseH*.49,g.w*.88,Math.max(1,s*2));
+      else {const divider=reverse?dt.x-dt.w/2-g.w*.01:dt.x+dt.w/2+g.w*.009;ctx.fillRect(divider,y+h*.016,Math.max(1,7*g.w/658),h*.968);}
     }
-    eventText(ctx,state.events[i],ev.x,ev.y,ev.w,g.h*(stack?.43:.95),32*s*state.eventSize/100,ink);
+    const eventSpace=ev.height*(stack?.84:.95);
+    eventText(ctx,row.lines,ev.x,ev.y,ev.w,eventSpace,row.fontSize,ink,ev.top,ev.height);
     ctx.restore();
   }
 }
 
 function refreshDates() {
   $("subtitle").placeholder = weekTitle();
-  rows.forEach(({day, dateInput, eventInput}, index) => {
+  rows.forEach(({day, dateInput, timeInput, clearTime, eventInput}, index) => {
     const date = dateFor(index);
     const weekday = daysKo[date.getUTCDay()];
     day.textContent = weekday;
     dateInput.value = iso(date);
     dateInput.setAttribute("aria-label", `${index + 1}번째 날짜`);
+    timeInput.value=state.times[index];
+    timeInput.setAttribute("aria-label",`${weekday}요일 방송 시간`);
+    clearTime.hidden=!state.times[index];
+    clearTime.setAttribute("aria-label",`${weekday}요일 방송 시간 지우기`);
     eventInput.setAttribute("aria-label", `${weekday}요일 일정`);
   });
 }
@@ -1179,7 +1324,7 @@ function ensureFontStyle(id){
   fontStyles.set(id,job);return job;
 }
 function fontSamples(){
-  return {title:state.heading,subtitle:state.subtitle.trim()||weekTitle(),day:state.dayFormat==="ko"?daysKo.join(" "):daysEn.join(" "),date:Array.from({length:7},(_,i)=>customDate(dateFor(i))).join(" "),event:state.events.join(" ")};
+  return {title:state.heading,subtitle:state.subtitle.trim()||weekTitle(),day:state.dayFormat==="ko"?daysKo.join(" "):daysEn.join(" "),date:Array.from({length:7},(_,i)=>customDate(dateFor(i),i)).flat().join(" "),event:state.events.join(" ").replace(/\s+/g," ")};
 }
 function requestFonts(){
   const samples=fontSamples();
@@ -1233,8 +1378,9 @@ function render() {
   requestFonts();
   syncCanvas();
   syncTemplateSelection();
+  refreshTimeSettings();
   paint(context);
-  const schedule = state.events.map((event, index) => `${dateLabel(dateFor(index))} ${event || "일정 없음"}`).join(", ");
+  const schedule = state.events.map((event, index) => `${dateLabel(dateFor(index))} ${formatBroadcastTime(state.times[index],state.timeFormat)} ${event || "일정 없음"}`).join(", ");
   canvas.setAttribute("aria-label", `${state.subtitle.trim() || weekTitle()}. ${schedule}`);
 }
 
@@ -1243,6 +1389,11 @@ function commit() {
   save();
 }
 
+function resizeEventInput(input){
+  if(!input.clientWidth)return;
+  input.style.height="auto";
+  input.style.height=Math.max(37,input.scrollHeight+2)+"px";
+}
 const rows = state.events.map((event, index) => {
   const row = document.createElement("div");
   row.className = "day-row";
@@ -1252,11 +1403,21 @@ const rows = state.events.map((event, index) => {
   dateInput.type = "date";
   dateInput.min = "1900-01-01";
   dateInput.max = "9999-12-31";
-  const eventInput = document.createElement("input");
+  const timeField=document.createElement("div");timeField.className="time-field";
+  const timeInput=document.createElement("input");timeInput.type="time";timeInput.step=60;timeInput.value=state.times[index];timeInput.title="방송 시작 시간 (선택)";
+  const clearTime=document.createElement("button");clearTime.type="button";clearTime.className="time-clear";clearTime.textContent="×";clearTime.hidden=!state.times[index];clearTime.title="시간 지우기";
+  timeField.append(timeInput,clearTime);
+  timeInput.addEventListener("input",()=>{
+    if(timeInput.value!==""&&!validTime(timeInput.value))return;
+    state.times[index]=timeInput.value;clearTime.hidden=!timeInput.value;commit();
+  });
+  clearTime.addEventListener("click",()=>{state.times[index]="";timeInput.value="";clearTime.hidden=true;commit();timeInput.focus();});
+  const eventInput = document.createElement("textarea");
+  eventInput.rows = 1;
   eventInput.maxLength = 100;
   eventInput.placeholder = "방송 내용";
   eventInput.value = event;
-  row.append(day,dateInput,eventInput);
+  row.append(day,dateInput,timeField,eventInput);
   $("week").append(row);
   dateInput.addEventListener("change", () => {
     if (!dateInput.validity.valid) {
@@ -1269,11 +1430,25 @@ const rows = state.events.map((event, index) => {
   });
   eventInput.addEventListener("input", () => {
     state.events[index] = eventInput.value;
+    resizeEventInput(eventInput);
     commit();
   });
-  return {day,dateInput,eventInput};
+  return {day,dateInput,timeInput,clearTime,eventInput};
 });
 
+function resizeAllEventInputs(){rows.forEach(({eventInput})=>resizeEventInput(eventInput));}
+resizeAllEventInputs();
+let lastWeekWidth=-1;
+const weekObserver=new ResizeObserver(entries=>{
+  const width=entries[0].contentRect.width;
+  if(width!==lastWeekWidth){lastWeekWidth=width;resizeAllEventInputs();}
+});
+weekObserver.observe($("week"));
+
+for(const key of ["dateFormat","timeFormat","timePlacement"]){
+  const control=$(key);control.value=state[key];
+  control.addEventListener("change",()=>{state[key]=control.value;commit();});
+}
 initFontControls();
 inputs.forEach((id) => {
   const input = $(id);
@@ -1328,9 +1503,9 @@ function setPhoto(value) {
 $("remove-photo").addEventListener("click", () => setPhoto(""));
 $("center-photo").addEventListener("click", () => { resetPhotoTransform(); commit(); });
 $("clear-events").addEventListener("click", () => {
-  if (state.events.some(Boolean) && !window.confirm("일주일의 일정 내용을 모두 비울까요?")) return;
-  state.events.fill("");
-  rows.forEach(({eventInput}) => { eventInput.value = ""; });
+  if ((state.events.some(Boolean)||state.times.some(Boolean)) && !window.confirm("일주일의 일정 내용과 방송 시간을 모두 비울까요?")) return;
+  state.events.fill("");state.times.fill("");
+  rows.forEach(({eventInput,timeInput,clearTime}) => { eventInput.value = "";resizeEventInput(eventInput);timeInput.value="";clearTime.hidden=true; });
   commit();
 });
 
@@ -1378,7 +1553,7 @@ canvas.addEventListener("pointerdown",event=>{
   if(target==="photo"){
     const image=photoGeometry();if(!image||!(state.photoClip==="free"?inside(image):inside(image.r)))return;
   }
-  if(target==="schedule"){const g=scheduleGeometry();if(!inside(rect(g.x,g.y,g.w,g.h+6*g.step)))return;}
+  if(target==="schedule"){const g=scheduleRows(context);if(!inside(rect(g.x,g.y,g.w,g.total)))return;}
   if(target==="title"){const t=titleGeometry();if(!inside(rect(t.x-330*t.sx,t.y,660*t.sx,145*t.sy)))return;}
   const keys=target==="photo"?["offsetX","offsetY"]:target==="schedule"?["scheduleX","scheduleY"]:["titleX","titleY"];
   drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:state[keys[0]],top:state[keys[1]],keys,target,width:bounds.width,height:bounds.height};
